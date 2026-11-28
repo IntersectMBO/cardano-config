@@ -7,6 +7,7 @@ module Cardano.Configuration.Genesis
   ( -- * Errors
     GenesisReadError (..)
   , genesisErrorFile
+  , renderGenesisReadError
 
     -- * Reading genesis files
   , readGenesisFile
@@ -17,14 +18,15 @@ module Cardano.Configuration.Genesis
   ) where
 
 import Cardano.Configuration.File.Protocol (Hashed (..))
-import Cardano.Crypto.Hash (Blake2b_256, Hash, hashWith)
+import Cardano.Crypto.Hash (Blake2b_256, Hash, hashToStringAsHex, hashWith)
 import Cardano.Ledger.BaseTypes (Mismatch (Mismatch), Relation (RelEQ))
 import Cardano.Ledger.Dijkstra.Genesis (DijkstraGenesis)
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, displayException, try)
 import Data.Aeson (FromJSON)
 import qualified Data.Aeson as Aeson
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
+import GHC.IO.Exception (IOException (ioe_filename, ioe_handle))
 import System.FilePath ((</>))
 
 -- | A failure while reading, hash-checking or decoding a genesis file.
@@ -47,6 +49,19 @@ genesisErrorFile = \case
   GenesisFileReadError fp _ -> Just fp
   GenesisHashMismatch fp _ -> Just fp
   GenesisDecodeError fp _ -> Just fp
+
+-- | The error in words. The message leaves the file out, since the caller gives
+-- it ('genesisErrorFile'): a read error is the system's message without the
+-- file, or the handle that would name it.
+renderGenesisReadError :: GenesisReadError -> String
+renderGenesisReadError = \case
+  GenesisFileReadError _ e -> displayException e{ioe_filename = Nothing, ioe_handle = Nothing}
+  GenesisHashMismatch _ (Mismatch actual expected) ->
+    "the file's hash is "
+      <> hashToStringAsHex actual
+      <> ", but the configuration gives "
+      <> hashToStringAsHex expected
+  GenesisDecodeError _ e -> "could not decode the file: " <> e
 
 -- | Read a genesis file, check its hash and decode it with the ledger's @aeson@
 -- 'FromJSON' instance.

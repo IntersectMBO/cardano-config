@@ -44,7 +44,7 @@ import Cardano.Configuration.File.Storage
   , SnapshotPolicy (..)
   , resolveSnapshotPolicy
   )
-import Cardano.Configuration.Genesis (GenesisReadError (..), readGenesisFile)
+import Cardano.Configuration.Genesis (GenesisReadError (..), genesisFileHash, readGenesisFile)
 import Cardano.Configuration.Genesis.Byron (readByronGenesisConfig)
 import Cardano.Configuration.Genesis.Injection
   ( InjectionSlot (..)
@@ -68,7 +68,7 @@ import Cardano.Ledger.BaseTypes (StrictMaybe (..), isSJust, strictMaybeToMaybe)
 import Cardano.Ledger.Conway.Genesis (ConwayGenesis)
 import Cardano.Ledger.Dijkstra.Genesis (DijkstraGenesis)
 import Cardano.Ledger.Shelley.Genesis (ShelleyGenesis)
-import Control.Exception (SomeException, evaluate, try)
+import Control.Exception (IOException, SomeException, displayException, evaluate, try)
 import Control.Monad (foldM)
 import Data.Aeson
   ( FromJSON
@@ -86,13 +86,13 @@ import Data.Aeson.Types (JSONPathElement (Key))
 import Data.FileEmbed (makeRelativeToProject)
 import Data.Functor.Identity (runIdentity)
 import Data.IP (IP)
-import Data.List (isInfixOf, sort)
-import Data.Maybe (fromJust)
+import Data.List (isInfixOf, isPrefixOf, sort, stripPrefix)
+import Data.Maybe (fromJust, fromMaybe)
 import qualified Data.Text as T
 import Data.Word (Word64)
 import Language.Haskell.TH.Syntax (lift)
 import Options.Applicative (defaultPrefs, execParserPure, getParseResult, info)
-import System.Directory (copyFile, doesFileExist)
+import System.Directory (copyFile, doesFileExist, removeFile)
 import System.FS.API (fsPathToList)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -199,8 +199,11 @@ cases =
       (decodeData "test/examples/mainnet-conway-genesis.json" :: IO (Either String ConwayGenesis))
   , byronGenesisDecodeCase
   , genesisHashMismatchMessageCase
+  , genesisMissingFileMessageCase
+  , genesisUndecodableFileMessageCase
   , refreshMissingHashesCase
   , refreshStaleHashesCase
+  , refreshMissingFileCase
   , documentRoundTripCase
   ]
 
@@ -2281,41 +2284,126 @@ genesisHashMismatchMessageCase =
               Right _ -> Just (hashKey <> ": the wrong hash was accepted")
         )
         genesisHashes
- where
-  -- The key naming each genesis file, the key of its hash, the file and its hash.
-  genesisHashes :: [(String, String, FilePath, String)]
-  genesisHashes =
-    [
-      ( "ByronGenesisFile"
-      , "ByronGenesisHash"
-      , "mainnet-byron-genesis.json"
-      , "5f20df933584822601f9e3f8c024eb5eb252fe8cefb24d1317dc3d432e940ebb"
+
+-- | The key naming each genesis file, the key of its hash, the file and its hash.
+genesisHashes :: [(String, String, FilePath, String)]
+genesisHashes =
+  [
+    ( "ByronGenesisFile"
+    , "ByronGenesisHash"
+    , "mainnet-byron-genesis.json"
+    , "5f20df933584822601f9e3f8c024eb5eb252fe8cefb24d1317dc3d432e940ebb"
+    )
+  ,
+    ( "ShelleyGenesisFile"
+    , "ShelleyGenesisHash"
+    , "mainnet-shelley-genesis.json"
+    , "1a3be38bcbb7911969283716ad7aa550250226b76a61fc51cc9a9a35d9276d81"
+    )
+  ,
+    ( "AlonzoGenesisFile"
+    , "AlonzoGenesisHash"
+    , "mainnet-alonzo-genesis.json"
+    , "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874"
+    )
+  ,
+    ( "ConwayGenesisFile"
+    , "ConwayGenesisHash"
+    , "mainnet-conway-genesis.json"
+    , "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
+    )
+  ,
+    ( "DijkstraGenesisFile"
+    , "DijkstraGenesisHash"
+    , "dijkstra-genesis.json"
+    , "d939e640f5aece1b33b15345b7ae095aa2d8f93f703292e8ec1564c6b02d5f30"
+    )
+  ]
+
+-- | A configuration naming a genesis file that does not exist is rejected with
+-- an error that names the file and its key, and gives the system's message
+-- without the file. Each era is tried in turn.
+genesisMissingFileMessageCase :: TestTree
+genesisMissingFileMessageCase =
+  testCase "a missing genesis file is reported in words" $
+    mapM_
+      ( \(fileKey, _, genesisFile, _) ->
+          withEditFixtures $ \dir -> do
+            let path = dir </> genesisFile
+            removeFile path
+            e <- readException path
+            expectGenesisError dir fileKey genesisFile [] $ \message ->
+              Just message == readErrorMessage path e
       )
-    ,
-      ( "ShelleyGenesisFile"
-      , "ShelleyGenesisHash"
-      , "mainnet-shelley-genesis.json"
-      , "1a3be38bcbb7911969283716ad7aa550250226b76a61fc51cc9a9a35d9276d81"
+      genesisHashes
+
+-- | A configuration naming a genesis file that does not decode, with that
+-- file's hash, is rejected with an error that names the file and its key, and
+-- gives the decoder's message on one line. Each era is tried in turn. The Byron
+-- ledger decodes the Byron genesis before it checks the hash, so a Byron file
+-- that is JSON but not a genesis is tried too.
+genesisUndecodableFileMessageCase :: TestTree
+genesisUndecodableFileMessageCase =
+  testCase "a genesis file that does not decode is reported in words" $
+    mapM_
+      ( \(fileKey, hashKey, genesisFile, _) ->
+          withEditFixtures $ \dir -> do
+            let path = dir </> genesisFile
+                decodeError message =
+                  "could not decode the file: " `isPrefixOf` message && '\n' `notElem` message
+            writeFile path "not JSON"
+            if fileKey == "ByronGenesisFile"
+              then do
+                expectGenesisError dir fileKey genesisFile [] decodeError
+                writeFile path "{}"
+                expectGenesisError dir fileKey genesisFile [] decodeError
+              else do
+                hash <- genesisFileHash path >>= either (assertFailure . show) pure
+                decoded <- readGenesisFile @Value hash path
+                case decoded of
+                  Left (GenesisDecodeError _ decoderMessage) ->
+                    expectGenesisError
+                      dir
+                      fileKey
+                      genesisFile
+                      [(hashKey, T.unpack (hashToTextAsHex hash))]
+                      (== "could not decode the file: " <> decoderMessage)
+                  _ -> assertFailure (path <> " did not fail to decode")
       )
-    ,
-      ( "AlonzoGenesisFile"
-      , "AlonzoGenesisHash"
-      , "mainnet-alonzo-genesis.json"
-      , "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874"
-      )
-    ,
-      ( "ConwayGenesisFile"
-      , "ConwayGenesisHash"
-      , "mainnet-conway-genesis.json"
-      , "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
-      )
-    ,
-      ( "DijkstraGenesisFile"
-      , "DijkstraGenesisHash"
-      , "dijkstra-genesis.json"
-      , "d939e640f5aece1b33b15345b7ae095aa2d8f93f703292e8ec1564c6b02d5f30"
-      )
+      genesisHashes
+
+-- | Parsing a configuration that names the genesis files in the directory, with
+-- the mainnet hashes but for the given ones, fails on the given genesis file
+-- with a message that passes the check.
+expectGenesisError ::
+  FilePath -> String -> FilePath -> [(String, String)] -> (String -> Bool) -> Assertion
+expectGenesisError dir fileKey genesisFile hashes check = do
+  let file = dir </> "config.json"
+  encodeFile file . editConfiguration $
+    [ (key, fromMaybe hash (lookup key hashes))
+    | (_, key, _, hash) <- genesisHashes
     ]
+  result <- try @ConfigurationParsingError (parseConfigurationFiles file)
+  expectOk $ case result of
+    Left err
+      | errFile err == SJust (dir </> genesisFile)
+      , errPath err == [Key (K.fromString fileKey)]
+      , check (errMessage err) ->
+          Nothing
+      | otherwise -> Just (fileKey <> ": unexpected error: " <> show err)
+    Right _ -> Just (fileKey <> ": the configuration was accepted")
+
+-- | The exception that reading a missing file throws.
+readException :: FilePath -> IO IOException
+readException path =
+  genesisFileHash path >>= \case
+    Left (GenesisFileReadError _ e) -> pure e
+    _ -> assertFailure (path <> " was read")
+
+-- | The system's message for a file that cannot be read, without the file it
+-- starts with.
+readErrorMessage :: FilePath -> IOException -> Maybe String
+readErrorMessage path e = stripPrefix (path <> ": ") (displayException e)
 
 -- | A configuration written without genesis hashes reads as a document, and
 -- once its hashes are filled in it parses with every genesis file checked.
@@ -2351,6 +2439,31 @@ refreshStaleHashesCase =
       (document, _) <- readConfigurationDocument file
       refreshGenesisHashes dir document >>= writeConfigurationDocument file
       expectEditHashes file
+
+-- | A genesis file that does not exist is reported by 'refreshGenesisHashes' as
+-- 'parseConfigurationFiles' reports it: with the system's message without the
+-- file. Each era is tried in turn.
+refreshMissingFileCase :: TestTree
+refreshMissingFileCase =
+  testCase "refreshGenesisHashes reports a missing genesis file in words" $
+    mapM_
+      ( \(fileKey, _, genesisFile, _) ->
+          withEditFixtures $ \dir -> do
+            let path = dir </> genesisFile
+            removeFile path
+            e <- readException path
+            (document, _) <- configurationDocumentFromValue (editConfiguration [])
+            result <- try @ConfigurationParsingError (refreshGenesisHashes dir document)
+            expectOk $ case result of
+              Left err
+                | errFile err == SJust path
+                , errPath err == [Key (K.fromString fileKey)]
+                , Just (errMessage err) == readErrorMessage path e ->
+                    Nothing
+                | otherwise -> Just (fileKey <> ": unexpected error: " <> show err)
+              Right _ -> Just (fileKey <> ": the missing file was not reported")
+      )
+      genesisHashes
 
 -- | Writing a document and reading it back gives the same document.
 documentRoundTripCase :: TestTree
