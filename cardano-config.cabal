@@ -186,6 +186,10 @@ test-suite cardano-config-test
   type: exitcode-stdio-1.0
   main-is: Main.hs
   hs-source-dirs: test
+  other-modules:
+    Test.Cardano.Configuration.Fixtures
+    Test.Cardano.Configuration.Genesis
+
   build-depends:
     aeson,
     base,
