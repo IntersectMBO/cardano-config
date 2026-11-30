@@ -86,7 +86,7 @@ import Data.Aeson.Types (JSONPathElement (Key))
 import Data.FileEmbed (makeRelativeToProject)
 import Data.Functor.Identity (runIdentity)
 import Data.IP (IP)
-import Data.List (isInfixOf, isPrefixOf, sort, stripPrefix)
+import Data.List (isInfixOf, sort, stripPrefix)
 import Data.Maybe (fromJust, fromMaybe)
 import qualified Data.Text as T
 import Data.Word (Word64)
@@ -2349,14 +2349,15 @@ genesisUndecodableFileMessageCase =
       ( \(fileKey, hashKey, genesisFile, _) ->
           withEditFixtures $ \dir -> do
             let path = dir </> genesisFile
-                decodeError message =
-                  "could not decode the file: " `isPrefixOf` message && '\n' `notElem` message
+                decodeError detail = (== "could not decode the file: " <> detail)
             writeFile path "not JSON"
             if fileKey == "ByronGenesisFile"
               then do
-                expectGenesisError dir fileKey genesisFile [] decodeError
+                expectGenesisError dir fileKey genesisFile [] $
+                  decodeError "(line 1, column 1): unexpected \"o\" expecting \"null\""
                 writeFile path "{}"
-                expectGenesisError dir fileKey genesisFile [] decodeError
+                expectGenesisError dir fileKey genesisFile [] $
+                  decodeError "expected field protocolConsts"
               else do
                 hash <- genesisFileHash path >>= either (assertFailure . show) pure
                 decoded <- readGenesisFile @Value hash path
