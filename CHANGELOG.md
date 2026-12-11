@@ -21,6 +21,19 @@ decoder's message on one line, for a file that does not decode. The file is in
 genesis too. `refreshGenesisHashes` reports a file it cannot read in the same
 words.
 
+### Consensus
+
+The `Consensus` section now takes `PreparedForgingLeadSlots`, how many slots
+before a slot it leads the node starts preparing the block. It defaults to 1. It
+is held in the new `preparedForgingLeadSlots` field of `ConsensusConfiguration`.
+
+cardano-node reads it as a top-level key, and `migrate` nests such a key under
+`Consensus`.
+
+`ConsensusConfiguration` is now a record of two fields rather than a newtype,
+so code that builds it with the positional constructor has to change.
+`getConsensusConfiguration` still reads the consensus mode.
+
 ### Network
 
 The `Network` section now takes `EgressBudgetMbps`, the budget, in Mb/s, that

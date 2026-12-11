@@ -2,7 +2,8 @@
     "Version": 2,
     "Configuration": {
         "Consensus": {
-            "ConsensusMode": "PraosMode"
+            "ConsensusMode": "PraosMode",
+            "PreparedForgingLeadSlots": 1
         },
         "HermodTracing": {
             "Options": {
