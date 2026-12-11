@@ -2,6 +2,7 @@
 module Cardano.Configuration.Basic
   ( -- * Codecs
     diffTimeCodec
+  , nonNegativeDiffTimeCodec
   , boundedDoubleCodec
 
     -- * Strict optional fields
@@ -58,6 +59,13 @@ optionalFieldWithStrict key c doc =
 -- number of seconds, matching the node.
 diffTimeCodec :: JSONCodec DiffTime
 diffTimeCodec = dimapCodec realToFrac realToFrac scientificCodec
+
+-- | Like 'diffTimeCodec', for a duration that cannot be negative. The schema
+-- states the bound as @minimum: 0@, and the parser rejects a negative one.
+nonNegativeDiffTimeCodec :: JSONCodec DiffTime
+nonNegativeDiffTimeCodec =
+  dimapCodec realToFrac realToFrac $
+    scientificWithBoundsCodec Bounds{boundsLower = Just 0, boundsUpper = Nothing}
 
 -- | A codec for a 'Double' between two inclusive bounds, either of which may be
 -- absent. The schema states the bounds as @minimum@ and @maximum@, and the

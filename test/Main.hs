@@ -134,6 +134,7 @@ cases =
   , egressBudgetCase
   , preparedForgingLeadSlotsCase
   , leiosAdaptiveEndorsementsCase
+  , leiosAnnouncementAgeLimitsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1560,6 +1561,34 @@ leiosAdaptiveEndorsementsCase =
           )
  where
   adaptive fields = inSection "Leios" [("LeiosAdaptiveEndorsements", obj fields)]
+
+-- | @Leios.LeiosAnnouncementAgeLimits@ is unset when left out, for the
+-- consensus defaults, and takes the two limits the configuration states. A
+-- receive limit that does not exceed the send limit is rejected, and so are a
+-- negative send limit and an object that states only one limit.
+leiosAnnouncementAgeLimitsCase :: TestTree
+leiosAnnouncementAgeLimitsCase =
+  testCase "LeiosAnnouncementAgeLimits takes both limits, with Receive above Send" $ do
+    absent <- resolvePatched (obj [])
+    stated <- resolvePatched (limits [("Send", Number 60), ("Receive", Number 120)])
+    equal <- resolvePatched (limits [("Send", Number 120), ("Receive", Number 120)])
+    negative <- resolvePatched (limits [("Send", Number (-1)), ("Receive", Number 120)])
+    sendOnly <- resolvePatched (limits [("Send", Number 60)])
+    let pair = fmap (fmap both . C.leiosAnnouncementAgeLimits . C.leiosConfiguration)
+        both l = (C.announcementAgeSend l, C.announcementAgeReceive l)
+        rejected = \case
+          Left (C.SectionDecodeError "Leios" _) -> True
+          _ -> False
+    expectOk $ case (pair absent, pair stated) of
+      (Right SNothing, Right (SJust (60, 120)))
+        | not (rejected equal) -> Just ("Receive equal to Send: " <> outcome equal)
+        | not (rejected negative) -> Just ("a negative Send: " <> outcome negative)
+        | not (rejected sendOnly) -> Just ("Send alone: " <> outcome sendOnly)
+        | otherwise -> Nothing
+      (a, st) -> Just ("absent: " <> show a <> "; 60 and 120: " <> show st)
+ where
+  limits fields = inSection "Leios" [("LeiosAnnouncementAgeLimits", obj fields)]
+  outcome = either show (const "resolved")
 
 -- | All three mempool timeouts unset resolves to the coupled default (1, 1.5, 5).
 mempoolAllUnsetCase :: TestTree
