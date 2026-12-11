@@ -1,0 +1,13 @@
+{
+    "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v2/schemas/config.schema.json",
+    "Version": 2,
+    "Configuration": {
+        "Leios": {
+            "LeiosAdaptiveEndorsements": {
+                "Decrease": 0.5,
+                "Increase": 0.05,
+                "MinScale": 0.2
+            }
+        }
+    }
+}

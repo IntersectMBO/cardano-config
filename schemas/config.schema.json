@@ -102,6 +102,46 @@
                     "description": "Tracing configuration, given as a path to a separate file holding it or as that configuration object inline. Consumed by the node tracing system (trace-dispatcher), which owns its schema; not described further by cardano-config.",
                     "title": "HermodTracing"
                 },
+                "Leios": {
+                    "description": "LeiosConfiguration",
+                    "properties": {
+                        "LeiosAdaptiveEndorsements": {
+                            "description": "Scale the endorser blocks the node forges down when announcements miss their quorum, and back up while they make it. Left out, the node forges endorser blocks at the capacity the protocol allows\nLeiosAdaptiveEndorsements",
+                            "properties": {
+                                "Decrease": {
+                                    "description": "The factor a missed quorum scales the capacity by, strictly between 0 and 1. Left out, the consensus default applies (0.8)",
+                                    "maximum": 1,
+                                    "minimum": 0,
+                                    "title": "Decrease",
+                                    "type": "number"
+                                },
+                                "Enabled": {
+                                    "description": "Whether to scale the endorser blocks down. Stating the object turns it on unless this is false",
+                                    "title": "Enabled",
+                                    "type": "boolean"
+                                },
+                                "Increase": {
+                                    "description": "The share of the protocol's capacity a quorum made adds back, from 0 to 1. Left out, the consensus default applies (0.02)",
+                                    "maximum": 1,
+                                    "minimum": 0,
+                                    "title": "Increase",
+                                    "type": "number"
+                                },
+                                "MinScale": {
+                                    "description": "The share of the protocol's capacity the scaling never goes below, from 0 to 1. Left out, the consensus default applies (0.1)",
+                                    "maximum": 1,
+                                    "minimum": 0,
+                                    "title": "MinScale",
+                                    "type": "number"
+                                }
+                            },
+                            "title": "LeiosAdaptiveEndorsements",
+                            "type": "object"
+                        }
+                    },
+                    "title": "Leios",
+                    "type": "object"
+                },
                 "LocalConnections": {
                     "dependencies": {
                         "GrpcListenAddress": [

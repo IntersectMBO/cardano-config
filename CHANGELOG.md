@@ -21,6 +21,24 @@ decoder's message on one line, for a file that does not decode. The file is in
 genesis too. `refreshGenesisHashes` reports a file it cannot read in the same
 words.
 
+### Leios
+
+A new `Leios` section holds the Leios options. It has no defaults: an option it
+leaves out takes the consensus default. It is held in the new
+`leiosConfiguration` field, of type `LeiosConfiguration`, of both
+`NodeConfigurationFromFile` and `NodeConfiguration`.
+
+It takes `LeiosAdaptiveEndorsements`: whether, and how, the node scales the
+endorser blocks it forges down when announcements miss their quorum, and back
+up while they make it. Left out, the node forges endorser blocks at the capacity
+the protocol allows. Stating the object turns the scaling on unless it says
+`Enabled: false`. Its `Decrease`, `Increase` and `MinScale` factors are
+optional, and one left out takes the consensus default. `Decrease` must be
+strictly between 0 and 1, and the other two from 0 to 1.
+
+cardano-node reads it as a top-level key, and `migrate` nests such a key under
+`Leios`.
+
 ### Consensus
 
 The `Consensus` section now takes `PreparedForgingLeadSlots`, how many slots
