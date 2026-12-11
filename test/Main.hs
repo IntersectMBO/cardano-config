@@ -68,6 +68,7 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Functor.Identity (runIdentity)
 import Data.IP (IP)
 import Data.List (isInfixOf, sort)
+import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
 import Data.Word (Word64)
 import System.FS.API (fsPathToList)
@@ -130,6 +131,7 @@ cases =
   , defaultConfigParityCase
   , experimentalHardForksDefaultCase
   , perasEnabledCase
+  , preparedForgingLeadSlotsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1453,6 +1455,35 @@ perasEnabledCase =
             , [ks | UnrecognisedKeys ks <- warnings]
             )
 
+-- | @PreparedForgingLeadSlots@ defaults to 1, takes the lead the configuration
+-- states, and rejects a negative one. A legacy top-level
+-- @PreparedForgingLeadSlots@, where cardano-node reads it, nests under
+-- @Consensus@.
+preparedForgingLeadSlotsCase :: TestTree
+preparedForgingLeadSlotsCase =
+  testCase "PreparedForgingLeadSlots defaults to 1, and a negative lead is rejected" $ do
+    absent <- resolvePatched (obj [])
+    stated <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number 3)])
+    negative <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number (-1))])
+    let lead = fmap (runIdentity . C.preparedForgingLeadSlots . C.consensusConfiguration)
+        legacy =
+          atPath ["Configuration", "Consensus", "PreparedForgingLeadSlots"] $
+            fst (migrated (obj [("PreparedForgingLeadSlots", Number 3)]))
+    expectOk $ case (lead absent, lead stated, negative) of
+      (Right 1, Right 3, Left (C.SectionDecodeError "Consensus" _))
+        | legacy /= Just (Number 3) ->
+            Just ("migrate did not nest PreparedForgingLeadSlots under Consensus: " <> show legacy)
+        | otherwise -> Nothing
+      (a, st, n) ->
+        Just
+          ( "absent: "
+              <> show a
+              <> "; 3: "
+              <> show st
+              <> "; -1: "
+              <> either show (const "resolved") n
+          )
+
 -- | All three mempool timeouts unset resolves to the coupled default (1, 1.5, 5).
 mempoolAllUnsetCase :: TestTree
 mempoolAllUnsetCase =
@@ -1855,6 +1886,28 @@ chainKey = ("GrpcTlsChainCertificateFiles", Array (pure (str "tls/intermediate.p
 -- | A JSON string (the test module does not enable @OverloadedStrings@).
 str :: String -> Value
 str = String . T.pack
+
+-- | Resolve @test/examples/all-sections.json@, with @patch@ deep-merged over
+-- the configuration it states, as a relay. The patch goes in where the file's
+-- own values are, so a value a section's codec rejects surfaces as a
+-- 'C.SectionDecodeError'.
+resolvePatched :: Value -> IO (Either C.ConfigResolutionError C.NodeConfiguration)
+resolvePatched patch = do
+  path <- getDataFileName "test/examples/all-sections.json"
+  (cfg, _) <- parseConfigurationFiles path
+  let cli = fromMaybe (error "could not build CLI arguments") (cliArgs [])
+      patched = cfg{userConfiguration = mergeValues (userConfiguration cfg) patch}
+  pure (fst <$> resolveConfiguration cli patched)
+
+-- | A configuration body holding one section with the given keys.
+inSection :: String -> [(String, Value)] -> Value
+inSection name fields = obj [(name, obj fields)]
+
+-- | The value at a path of object keys, if every step finds one.
+atPath :: [String] -> Value -> Maybe Value
+atPath [] v = Just v
+atPath (k : ks) (Object o) = KM.lookup (K.fromString k) o >>= atPath ks
+atPath _ _ = Nothing
 
 -- | The snapshot fields, in a fixed order, for comparison.
 snapshotFields :: SnapshotOptions -> [Maybe Word64]
