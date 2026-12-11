@@ -132,6 +132,7 @@ cases =
   , experimentalHardForksDefaultCase
   , perasEnabledCase
   , egressBudgetCase
+  , preparedForgingLeadSlotsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1480,6 +1481,35 @@ egressBudgetCase =
               <> show a
               <> "; 0: "
               <> show o
+              <> "; -1: "
+              <> either show (const "resolved") n
+          )
+
+-- | @PreparedForgingLeadSlots@ defaults to 1, takes the lead the configuration
+-- states, and rejects a negative one. A legacy top-level
+-- @PreparedForgingLeadSlots@, where cardano-node reads it, nests under
+-- @Consensus@.
+preparedForgingLeadSlotsCase :: TestTree
+preparedForgingLeadSlotsCase =
+  testCase "PreparedForgingLeadSlots defaults to 1, and a negative lead is rejected" $ do
+    absent <- resolvePatched (obj [])
+    stated <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number 3)])
+    negative <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number (-1))])
+    let lead = fmap (runIdentity . C.preparedForgingLeadSlots . C.consensusConfiguration)
+        legacy =
+          atPath ["Configuration", "Consensus", "PreparedForgingLeadSlots"] $
+            fst (migrated (obj [("PreparedForgingLeadSlots", Number 3)]))
+    expectOk $ case (lead absent, lead stated, negative) of
+      (Right 1, Right 3, Left (C.SectionDecodeError "Consensus" _))
+        | legacy /= Just (Number 3) ->
+            Just ("migrate did not nest PreparedForgingLeadSlots under Consensus: " <> show legacy)
+        | otherwise -> Nothing
+      (a, st, n) ->
+        Just
+          ( "absent: "
+              <> show a
+              <> "; 3: "
+              <> show st
               <> "; -1: "
               <> either show (const "resolved") n
           )

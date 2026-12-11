@@ -110,7 +110,10 @@ weakenStorage s =
 
 weakenConsensus :: File.ConsensusConfiguration Identity -> File.ConsensusConfiguration StrictMaybe
 weakenConsensus c =
-  File.ConsensusConfiguration{File.getConsensusConfiguration = j (File.getConsensusConfiguration c)}
+  File.ConsensusConfiguration
+    { File.getConsensusConfiguration = j (File.getConsensusConfiguration c)
+    , File.preparedForgingLeadSlots = j (File.preparedForgingLeadSlots c)
+    }
 
 weakenProtocol :: File.ProtocolConfiguration Identity -> File.ProtocolConfiguration StrictMaybe
 weakenProtocol p =
