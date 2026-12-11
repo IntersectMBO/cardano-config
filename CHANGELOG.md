@@ -1,5 +1,20 @@
 # Revision history for cardano-config
 
+## Unreleased
+
+### Network
+
+The `Network` section now takes `EgressBudgetMbps`, the budget, in Mb/s, that
+scheduled egress divides among the node's peers. It defaults to 250, and 0 turns
+scheduled egress off. A negative budget is rejected. It is held in the new
+`egressBudgetMbps` field of `NetworkConfiguration`.
+
+cardano-node reads it as a top-level key, and `migrate` nests such a key under
+`Network`.
+
+`NetworkConfiguration` gains a field, so code that builds it with the positional
+constructor has to change.
+
 ## 4.0.0.0 -- Unreleased
 
 The configuration format moves to version 4, so the package version is
