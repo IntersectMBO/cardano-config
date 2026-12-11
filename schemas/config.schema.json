@@ -346,6 +346,13 @@
                             "title": "DiffusionMode",
                             "type": "string"
                         },
+                        "EgressBudgetMbps": {
+                            "default": 250,
+                            "description": "The budget scheduled egress divides among the node's peers, in Mb/s. 0 turns scheduled egress off",
+                            "minimum": 0,
+                            "title": "EgressBudgetMbps",
+                            "type": "number"
+                        },
                         "EgressPollInterval": {
                             "default": 0,
                             "description": "Egress poll interval, in seconds",

@@ -2,6 +2,7 @@
 module Cardano.Configuration.Basic
   ( -- * Codecs
     diffTimeCodec
+  , boundedDoubleCodec
 
     -- * Strict optional fields
   , optionalFieldStrict
@@ -13,16 +14,19 @@ module Cardano.Configuration.Basic
   ) where
 
 import Autodocodec
-  ( HasCodec
+  ( Bounds (..)
+  , HasCodec
   , JSONCodec
   , JSONObjectCodec
   , dimapCodec
   , optionalField
   , optionalFieldWith
   , scientificCodec
+  , scientificWithBoundsCodec
   )
 import Cardano.Ledger.BaseTypes (StrictMaybe, maybeToStrictMaybe, strictMaybe, strictMaybeToMaybe)
 import Data.Functor.Identity (Identity (..))
+import Data.Scientific (Scientific, fromFloatDigits, toRealFloat)
 import Data.Text (Text)
 import Data.Time.Clock (DiffTime)
 
@@ -54,3 +58,11 @@ optionalFieldWithStrict key c doc =
 -- number of seconds, matching the node.
 diffTimeCodec :: JSONCodec DiffTime
 diffTimeCodec = dimapCodec realToFrac realToFrac scientificCodec
+
+-- | A codec for a 'Double' between two inclusive bounds, either of which may be
+-- absent. The schema states the bounds as @minimum@ and @maximum@, and the
+-- parser rejects a value outside them.
+boundedDoubleCodec :: Maybe Scientific -> Maybe Scientific -> JSONCodec Double
+boundedDoubleCodec lower upper =
+  dimapCodec toRealFloat fromFloatDigits $
+    scientificWithBoundsCodec Bounds{boundsLower = lower, boundsUpper = upper}
