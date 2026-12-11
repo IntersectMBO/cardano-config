@@ -26,6 +26,7 @@ module Cardano.Configuration.File.Network
 import Autodocodec
 import Cardano.Configuration.Basic
   ( ErrorMessage
+  , boundedDoubleCodec
   , diffTimeCodec
   , optionalFieldStrict
   , optionalFieldWithStrict
@@ -153,6 +154,7 @@ data NetworkConfiguration f = NetworkConfiguration
   , protocolIdleTimeout :: f DiffTime
   , timeWaitTimeout :: f DiffTime
   , egressPollInterval :: f DiffTime
+  , egressBudgetMbps :: f Double
   , chainSyncIdleTimeout :: f DiffTime
   , acceptedConnectionsLimit :: AcceptedConnectionsLimitConfig f
   , deadlineTargetOfRootPeers :: StrictMaybe Int
@@ -210,6 +212,13 @@ instance HasCodec (NetworkConfiguration StrictMaybe) where
           .= timeWaitTimeout
         <*> optionalFieldWithStrict "EgressPollInterval" diffTimeCodec "Egress poll interval, in seconds"
           .= egressPollInterval
+        <*> optionalFieldWithStrict
+          "EgressBudgetMbps"
+          (boundedDoubleCodec (Just 0) Nothing)
+          ( "The budget scheduled egress divides among the node's peers, in Mb/s."
+              <> " 0 turns scheduled egress off"
+          )
+          .= egressBudgetMbps
         <*> optionalFieldWithStrict "ChainSyncIdleTimeout" diffTimeCodec "ChainSync idle timeout, in seconds"
           .= chainSyncIdleTimeout
         <*> acceptedConnectionsLimitField
@@ -294,6 +303,7 @@ finalizeNetwork c = do
   protocolIdle <- requireField "ProtocolIdleTimeout" (protocolIdleTimeout c)
   timeWait <- requireField "TimeWaitTimeout" (timeWaitTimeout c)
   egress <- requireField "EgressPollInterval" (egressPollInterval c)
+  egressBudget <- requireField "EgressBudgetMbps" (egressBudgetMbps c)
   chainSyncIdle <- requireField "ChainSyncIdleTimeout" (chainSyncIdleTimeout c)
   acceptedLimit <- finalizeAcceptedConnectionsLimit (acceptedConnectionsLimit c)
   syncRoot <- requireField "SyncTargetNumberOfRootPeers" (syncTargetOfRootPeers c)
@@ -321,6 +331,7 @@ finalizeNetwork c = do
       , protocolIdleTimeout = protocolIdle
       , timeWaitTimeout = timeWait
       , egressPollInterval = egress
+      , egressBudgetMbps = egressBudget
       , chainSyncIdleTimeout = chainSyncIdle
       , acceptedConnectionsLimit = acceptedLimit
       , deadlineTargetOfRootPeers = deadlineTargetOfRootPeers c

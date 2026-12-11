@@ -34,6 +34,7 @@
             "DeadlineTargetNumberOfKnownPeers": 100,
             "DeadlineTargetNumberOfRootPeers": 100,
             "DiffusionMode": "InitiatorAndResponder",
+            "EgressBudgetMbps": 250,
             "EgressPollInterval": 0,
             "ExperimentalProtocolsEnabled": false,
             "MaxConcurrencyBulkSync": 1,
