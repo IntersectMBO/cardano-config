@@ -137,6 +137,29 @@
                             },
                             "title": "LeiosAdaptiveEndorsements",
                             "type": "object"
+                        },
+                        "LeiosAnnouncementAgeLimits": {
+                            "description": "How old an announcement the node relays, and accepts from its upstream peers. Left out, the consensus defaults apply (300 and 600 seconds). A network whose immutable tip is only minutes old, such as a test network, needs smaller ones\nLeiosAnnouncementAgeLimits",
+                            "properties": {
+                                "Receive": {
+                                    "description": "The node disconnects an upstream peer that relays an announcement older than this, in seconds. It must exceed Send",
+                                    "minimum": 0,
+                                    "title": "Receive",
+                                    "type": "number"
+                                },
+                                "Send": {
+                                    "description": "The node neither relays an announcement older than this, in seconds, nor offers at its point",
+                                    "minimum": 0,
+                                    "title": "Send",
+                                    "type": "number"
+                                }
+                            },
+                            "required": [
+                                "Receive",
+                                "Send"
+                            ],
+                            "title": "LeiosAnnouncementAgeLimits",
+                            "type": "object"
                         }
                     },
                     "title": "Leios",

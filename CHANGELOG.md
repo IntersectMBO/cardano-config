@@ -39,6 +39,15 @@ strictly between 0 and 1, and the other two from 0 to 1.
 cardano-node reads it as a top-level key, and `migrate` nests such a key under
 `Leios`.
 
+It also takes `LeiosAnnouncementAgeLimits`, an object of two limits, in
+seconds: `Send`, the age past which the node neither relays an announcement
+nor offers at its point, and `Receive`, the age past which it disconnects an
+upstream peer that relays one. Both are required once the object is stated.
+`Send` cannot be negative and `Receive` must exceed it. Left out, the consensus
+defaults apply (300 and 600 seconds); a network whose immutable tip is only
+minutes old, such as a test network, needs smaller ones. cardano-node does not
+read these limits yet.
+
 ### Consensus
 
 The `Consensus` section now takes `PreparedForgingLeadSlots`, how many slots

@@ -2,16 +2,19 @@
 module Cardano.Configuration.File.Leios
   ( LeiosConfiguration (..)
   , LeiosAdaptiveEndorsements (..)
+  , LeiosAnnouncementAgeLimits (..)
   ) where
 
 import Autodocodec
 import Cardano.Configuration.Basic
   ( boundedDoubleCodec
+  , nonNegativeDiffTimeCodec
   , optionalFieldStrict
   , optionalFieldWithStrict
   )
 import Cardano.Ledger.BaseTypes (StrictMaybe (..))
 import Data.Aeson (FromJSON, ToJSON)
+import Data.Time.Clock (DiffTime)
 import GHC.Generics (Generic)
 
 -- | The Leios configuration. Each option is optional by nature: left out, the
@@ -23,6 +26,9 @@ data LeiosConfiguration = LeiosConfiguration
   -- ^ Whether, and how, the node scales the endorser blocks it forges down
   -- when announcements miss their quorum. Left out, it does not: it forges
   -- endorser blocks at the capacity the protocol allows.
+  , leiosAnnouncementAgeLimits :: StrictMaybe LeiosAnnouncementAgeLimits
+  -- ^ How old an announcement the node relays, and accepts from its upstream
+  -- peers.
   }
   deriving (Generic, Show)
   deriving (FromJSON, ToJSON) via (Autodocodec LeiosConfiguration)
@@ -38,6 +44,13 @@ instance HasCodec LeiosConfiguration where
               <> " endorser blocks at the capacity the protocol allows"
           )
           .= leiosAdaptiveEndorsements
+        <*> optionalFieldStrict
+          "LeiosAnnouncementAgeLimits"
+          ( "How old an announcement the node relays, and accepts from its upstream peers."
+              <> " Left out, the consensus defaults apply (300 and 600 seconds). A network whose"
+              <> " immutable tip is only minutes old, such as a test network, needs smaller ones"
+          )
+          .= leiosAnnouncementAgeLimits
 
 -- | How the endorser-block capacity follows missed quorums. Stating the object
 -- turns the scaling on unless it says @Enabled: false@, as cardano-node reads
@@ -95,3 +108,49 @@ instance HasCodec LeiosAdaptiveEndorsements where
     strictlyInside d
       | d > 0 && d < 1 = Right d
       | otherwise = Left ("Decrease must be strictly between 0 and 1, not " <> show d)
+
+-- | How old an announcement the node relays, and accepts. Both limits are
+-- stated together, since consensus takes them as one value, and the receive
+-- limit must exceed the send limit, which cannot be negative.
+data LeiosAnnouncementAgeLimits = LeiosAnnouncementAgeLimits
+  { announcementAgeSend :: DiffTime
+  -- ^ The node neither relays an announcement older than this, nor offers at
+  -- its point.
+  , announcementAgeReceive :: DiffTime
+  -- ^ The node disconnects an upstream peer that relays an announcement older
+  -- than this.
+  }
+  deriving (Generic, Show)
+  deriving (FromJSON, ToJSON) via (Autodocodec LeiosAnnouncementAgeLimits)
+
+-- | The parser rejects a receive limit that does not exceed the send limit.
+-- The schema cannot compare two values, so it states only that neither is
+-- negative.
+instance HasCodec LeiosAnnouncementAgeLimits where
+  codec =
+    bimapCodec receiveAboveSend id $
+      object "LeiosAnnouncementAgeLimits" $
+        LeiosAnnouncementAgeLimits
+          <$> requiredFieldWith
+            "Send"
+            nonNegativeDiffTimeCodec
+            "The node neither relays an announcement older than this, in seconds, nor offers at its point"
+            .= announcementAgeSend
+          <*> requiredFieldWith
+            "Receive"
+            nonNegativeDiffTimeCodec
+            ( "The node disconnects an upstream peer that relays an announcement older than this,"
+                <> " in seconds. It must exceed Send"
+            )
+            .= announcementAgeReceive
+   where
+    receiveAboveSend l
+      | announcementAgeReceive l > announcementAgeSend l = Right l
+      | otherwise =
+          Left
+            ( "Receive ("
+                <> show (announcementAgeReceive l)
+                <> ") must exceed Send ("
+                <> show (announcementAgeSend l)
+                <> ")"
+            )
