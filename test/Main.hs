@@ -131,7 +131,7 @@ cases =
   , defaultConfigParityCase
   , experimentalHardForksDefaultCase
   , perasEnabledCase
-  , preparedForgingLeadSlotsCase
+  , preparedForgingCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1455,32 +1455,31 @@ perasEnabledCase =
             , [ks | UnrecognisedKeys ks <- warnings]
             )
 
--- | @PreparedForgingLeadSlots@ defaults to 1, takes the lead the configuration
--- states, and rejects a negative one. A legacy top-level
--- @PreparedForgingLeadSlots@, where cardano-node reads it, nests under
--- @Consensus@.
-preparedForgingLeadSlotsCase :: TestTree
-preparedForgingLeadSlotsCase =
-  testCase "PreparedForgingLeadSlots defaults to 1, and a negative lead is rejected" $ do
+-- | @PreparedForging@ defaults to true, takes the value the configuration
+-- states, and rejects a lead in slots. A legacy top-level @PreparedForging@
+-- nests under @Consensus@.
+preparedForgingCase :: TestTree
+preparedForgingCase =
+  testCase "PreparedForging defaults to true, and a number of slots is rejected" $ do
     absent <- resolvePatched (obj [])
-    stated <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number 3)])
-    negative <- resolvePatched (inSection "Consensus" [("PreparedForgingLeadSlots", Number (-1))])
-    let lead = fmap (runIdentity . C.preparedForgingLeadSlots . C.consensusConfiguration)
+    stated <- resolvePatched (inSection "Consensus" [("PreparedForging", Bool False)])
+    slots <- resolvePatched (inSection "Consensus" [("PreparedForging", Number 1)])
+    let prepared = fmap (runIdentity . C.preparedForging . C.consensusConfiguration)
         legacy =
-          atPath ["Configuration", "Consensus", "PreparedForgingLeadSlots"] $
-            fst (migrated (obj [("PreparedForgingLeadSlots", Number 3)]))
-    expectOk $ case (lead absent, lead stated, negative) of
-      (Right 1, Right 3, Left (C.SectionDecodeError "Consensus" _))
-        | legacy /= Just (Number 3) ->
-            Just ("migrate did not nest PreparedForgingLeadSlots under Consensus: " <> show legacy)
+          atPath ["Configuration", "Consensus", "PreparedForging"] $
+            fst (migrated (obj [("PreparedForging", Bool False)]))
+    expectOk $ case (prepared absent, prepared stated, slots) of
+      (Right True, Right False, Left (C.SectionDecodeError "Consensus" _))
+        | legacy /= Just (Bool False) ->
+            Just ("migrate did not nest PreparedForging under Consensus: " <> show legacy)
         | otherwise -> Nothing
       (a, st, n) ->
         Just
           ( "absent: "
               <> show a
-              <> "; 3: "
+              <> "; false: "
               <> show st
-              <> "; -1: "
+              <> "; 1: "
               <> either show (const "resolved") n
           )
 

@@ -499,8 +499,7 @@ resolveConfigurationWith checks cli file = do
   consensus <- section "Consensus"
   dbPath <- finalize $ require "DatabasePath" (CLI.databasePathCLI cli <|> File.databasePath sc)
   consensusMode <- finalize $ require "ConsensusMode" (getConsensusConfiguration consensus)
-  leadSlots <-
-    finalize $ require "PreparedForgingLeadSlots" (File.preparedForgingLeadSlots consensus)
+  preparedForging <- finalize $ require "PreparedForging" (File.preparedForging consensus)
   startNonProducing <-
     finalize $
       require
@@ -512,7 +511,7 @@ resolveConfigurationWith checks cli file = do
     runConfigChecks checks $
       NodeConfiguration
         { storageConfiguration = File.adjustDbPath sc dbPath
-        , consensusConfiguration = ConsensusConfiguration (Identity consensusMode) (Identity leadSlots)
+        , consensusConfiguration = ConsensusConfiguration (Identity consensusMode) (Identity preparedForging)
         , protocolConfiguration = pc{File.startAsNonProducingNode = Identity startNonProducing}
         , networkConfiguration = network
         , localConnectionsConfig = localConnections

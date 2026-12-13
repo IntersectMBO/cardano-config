@@ -23,12 +23,11 @@ words.
 
 ### Consensus
 
-The `Consensus` section now takes `PreparedForgingLeadSlots`, how many slots
-before a slot it leads the node starts preparing the block. It defaults to 1. It
-is held in the new `preparedForgingLeadSlots` field of `ConsensusConfiguration`.
+The `Consensus` section now takes `PreparedForging`, whether the node starts
+preparing a block one slot before a slot it leads. It defaults to `true`. It is
+held in the new `preparedForging` field of `ConsensusConfiguration`.
 
-cardano-node reads it as a top-level key, and `migrate` nests such a key under
-`Consensus`.
+`migrate` nests a top-level `PreparedForging` under `Consensus`.
 
 `ConsensusConfiguration` is now a record of two fields rather than a newtype,
 so code that builds it with the positional constructor has to change.

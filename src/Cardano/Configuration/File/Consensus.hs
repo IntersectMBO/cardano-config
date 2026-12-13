@@ -26,9 +26,9 @@ data ConsensusMode
 data ConsensusConfiguration f = ConsensusConfiguration
   { getConsensusConfiguration :: f ConsensusMode
   -- ^ In which mode the node runs.
-  , preparedForgingLeadSlots :: f Word
-  -- ^ How many slots before a slot it leads the node starts preparing the
-  -- block.
+  , preparedForging :: f Bool
+  -- ^ Whether the node starts preparing a block one slot before a slot it
+  -- leads.
   }
 
 deriving instance Show (ConsensusConfiguration StrictMaybe)
@@ -63,9 +63,9 @@ instance HasCodec (ConsensusConfiguration StrictMaybe) where
       ConsensusConfiguration
         <$> consensusModeObjectCodec .= getConsensusConfiguration
         <*> optionalFieldStrict
-          "PreparedForgingLeadSlots"
-          "How many slots before a slot it leads the node starts preparing the block"
-          .= preparedForgingLeadSlots
+          "PreparedForging"
+          "Whether the node starts preparing a block one slot before a slot it leads"
+          .= preparedForging
    where
     consensusModeObjectCodec :: JSONObjectCodec (StrictMaybe ConsensusMode)
     consensusModeObjectCodec =

@@ -74,13 +74,11 @@
                             "title": "LowLevelGenesisOptions",
                             "type": "object"
                         },
-                        "PreparedForgingLeadSlots": {
-                            "default": 1,
-                            "description": "How many slots before a slot it leads the node starts preparing the block",
-                            "maximum": 1.8446744073709551615e19,
-                            "minimum": 0,
-                            "title": "PreparedForgingLeadSlots",
-                            "type": "integer"
+                        "PreparedForging": {
+                            "default": true,
+                            "description": "Whether the node starts preparing a block one slot before a slot it leads",
+                            "title": "PreparedForging",
+                            "type": "boolean"
                         }
                     },
                     "title": "Consensus",
