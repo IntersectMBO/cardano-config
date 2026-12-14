@@ -72,6 +72,7 @@ module Cardano.Configuration
 
     -- ** Leios
   , File.LeiosConfiguration (..)
+  , File.LeiosAdaptiveEndorsements (..)
   , File.LeiosAnnouncementAgeLimits (..)
 
     -- ** Genesis
