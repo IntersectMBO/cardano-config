@@ -73,6 +73,12 @@
                             },
                             "title": "LowLevelGenesisOptions",
                             "type": "object"
+                        },
+                        "PreparedForging": {
+                            "default": true,
+                            "description": "Whether the node starts preparing a block one slot before a slot it leads",
+                            "title": "PreparedForging",
+                            "type": "boolean"
                         }
                     },
                     "title": "Consensus",

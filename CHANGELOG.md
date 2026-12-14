@@ -21,6 +21,18 @@ decoder's message on one line, for a file that does not decode. The file is in
 genesis too. `refreshGenesisHashes` reports a file it cannot read in the same
 words.
 
+### Consensus
+
+The `Consensus` section now takes `PreparedForging`, whether the node starts
+preparing a block one slot before a slot it leads. It defaults to `true`. It is
+held in the new `preparedForging` field of `ConsensusConfiguration`.
+
+`migrate` nests a top-level `PreparedForging` under `Consensus`.
+
+`ConsensusConfiguration` is now a record of two fields rather than a newtype,
+so code that builds it with the positional constructor has to change.
+`getConsensusConfiguration` still reads the consensus mode.
+
 ## 2.2.3.0 -- 26-10-2026
 
 ### `migrate` keeps the input format
