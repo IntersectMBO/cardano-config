@@ -21,6 +21,17 @@ decoder's message on one line, for a file that does not decode. The file is in
 genesis too. `refreshGenesisHashes` reports a file it cannot read in the same
 words.
 
+### A flat key no longer overrides its section
+
+`migrate` used to merge a flat key into the section it belongs to, so a flat
+`ConsensusMode` beside `Consensus.ConsensusMode`, either at the top level or
+directly inside `Configuration`, overrode the section's value without a word.
+A configuration edited by hand while moving to the envelope could fall back from
+Genesis to Praos this way. The value inside the section now wins, the flat one
+is dropped, and the new `SectionKeyCollision` warning names the section and the
+key. `ConfigWarning` gains that constructor, so code that matches on every
+constructor has to handle it.
+
 ### Leios
 
 A new `Leios` section holds the Leios options. It has no defaults: an option it

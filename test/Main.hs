@@ -68,7 +68,7 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Functor.Identity (runIdentity)
 import Data.IP (IP)
 import Data.List (isInfixOf, sort)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import qualified Data.Text as T
 import Data.Word (Word64)
 import System.FS.API (fsPathToList)
@@ -107,6 +107,7 @@ cases =
   , backendRoundTripCase
   , migrateSiblingCase
   , migrateEnvelopeCollisionCase
+  , migrateSectionCollisionCase
   , migrateEnvelopedRenameCase
   , migrateRenameCollisionCase
   , sectionNotInlineCase
@@ -903,6 +904,39 @@ migrateEnvelopeCollisionCase =
       [ ("Configuration", obj [("Mempool", obj [("MempoolCapacityOverride", Number 100)])])
       , ("Mempool", obj [("MempoolCapacityOverride", Number 999)])
       ]
+
+-- | A flat key, whether a top-level sibling of @Configuration@ or directly
+-- inside it, does not override the same key inside its section: the value in
+-- the section is kept, the flat one is dropped, and 'SectionKeyCollision' names
+-- the two (IntersectMBO/cardano-config#42). Without a collision the flat key
+-- still nests under its section.
+migrateSectionCollisionCase :: TestTree
+migrateSectionCollisionCase =
+  testCase "migrate keeps a section's value over a flat key beside it (with a warning)" $
+    expectOk $
+      case (outcome topLevel, outcome insideConfiguration, outcome alone) of
+        ((Just "GenesisMode", True), (Just "GenesisMode", True), (Just "PraosMode", False)) -> Nothing
+        results -> Just ("(ConsensusMode, warned) for top-level, inside Configuration, alone: " <> show results)
+ where
+  genesis = obj [("Consensus", obj [("ConsensusMode", str "GenesisMode")])]
+  topLevel = obj [("Configuration", genesis), ("ConsensusMode", str "PraosMode")]
+  insideConfiguration =
+    obj
+      [
+        ( "Configuration"
+        , obj [("Consensus", obj [("ConsensusMode", str "GenesisMode")]), ("ConsensusMode", str "PraosMode")]
+        )
+      ]
+  alone = obj [("Configuration", obj [("ConsensusMode", str "PraosMode")])]
+  outcome doc =
+    let (migratedDoc, warnings) = migrated doc
+        mode = case atPath ["Configuration", "Consensus", "ConsensusMode"] migratedDoc of
+          Just (String m) -> Just (T.unpack m)
+          _ -> Nothing
+        leftFlat = isJust (atPath ["Configuration", "ConsensusMode"] migratedDoc)
+     in ( if leftFlat then Nothing else mode
+        , SectionKeyCollision (T.pack "Consensus") (T.pack "ConsensusMode") `elem` warnings
+        )
 
 -- | 'migrate' rewrites a pre-rename field name even when the document is
 -- /already/ enveloped (the parser used to skip migration for enveloped
