@@ -15,6 +15,19 @@ cardano-node reads it as a top-level key, and `migrate` nests such a key under
 `NetworkConfiguration` gains a field, so code that builds it with the positional
 constructor has to change.
 
+### Leios
+
+The `Leios` section now takes `AdaptiveEndorsements`: whether, and how,
+the node scales the endorser blocks it forges down when announcements miss
+their quorum, and back up while they make it. Left out, the node forges endorser
+blocks at the capacity the protocol allows. Stating the object turns the scaling
+on unless it says `Enabled: false`. Its `Decrease`, `Increase` and `MinScale`
+factors are optional, and one left out takes the consensus default. `Decrease`
+must be strictly between 0 and 1, and the other two from 0 to 1.
+
+cardano-node reads it as a top-level `LeiosAdaptiveEndorsements`, and `migrate`
+renames such a key to `AdaptiveEndorsements` and nests it under `Leios`.
+
 ## 3.0.0.0 -- unreleased
 
 The configuration format moves to version 3, so the package version is

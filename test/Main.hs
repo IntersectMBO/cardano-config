@@ -135,6 +135,7 @@ cases =
   , preparedForgingCase
   , leiosAnnouncementAgeLimitsCase
   , egressBudgetCase
+  , leiosAdaptiveEndorsementsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1585,6 +1586,52 @@ egressBudgetCase =
               <> "; -1: "
               <> either show (const "resolved") n
           )
+
+-- | @Leios.AdaptiveEndorsements@ is off when left out. Stating the object
+-- turns it on unless it says @Enabled: false@, and a factor it leaves out stays
+-- unset, for the consensus default. A @Decrease@ of 1 is rejected, since
+-- consensus takes it strictly between 0 and 1. A legacy top-level
+-- @LeiosAdaptiveEndorsements@, where cardano-node reads it, is renamed to
+-- @AdaptiveEndorsements@ and nests under @Leios@.
+leiosAdaptiveEndorsementsCase :: TestTree
+leiosAdaptiveEndorsementsCase =
+  testCase "AdaptiveEndorsements is on once stated, and a Decrease of 1 is rejected" $ do
+    absent <- resolvePatched (obj [])
+    stated <- resolvePatched (adaptive [])
+    disabled <- resolvePatched (adaptive [("Enabled", Bool False), ("Decrease", Number 0.5)])
+    decreaseOne <- resolvePatched (adaptive [("Decrease", Number 1)])
+    let shape = fmap (fmap summary . C.leiosAdaptiveEndorsements . C.leiosConfiguration)
+        summary a =
+          ( C.adaptiveEndorsementsEnabled a
+          , C.adaptiveEndorsementsDecrease a
+          , C.adaptiveEndorsementsIncrease a
+          , C.adaptiveEndorsementsMinScale a
+          )
+        legacy =
+          atPath ["Configuration", "Leios", "AdaptiveEndorsements"] $
+            fst (migrated (obj [("LeiosAdaptiveEndorsements", obj [("Decrease", Number 0.5)])]))
+    expectOk $ case (shape absent, shape stated, shape disabled, decreaseOne) of
+      ( Right SNothing
+        , Right (SJust (True, SNothing, SNothing, SNothing))
+        , Right (SJust (False, SJust 0.5, SNothing, SNothing))
+        , Left (C.SectionDecodeError "Leios" _)
+        )
+          | legacy /= Just (obj [("Decrease", Number 0.5)]) ->
+              Just ("migrate did not nest AdaptiveEndorsements under Leios: " <> show legacy)
+          | otherwise -> Nothing
+      (a, st, d, one) ->
+        Just
+          ( "absent: "
+              <> show a
+              <> "; {}: "
+              <> show st
+              <> "; disabled: "
+              <> show d
+              <> "; Decrease 1: "
+              <> either show (const "resolved") one
+          )
+ where
+  adaptive fields = inSection "Leios" [("AdaptiveEndorsements", obj fields)]
 
 -- | All three mempool timeouts unset resolves to the coupled default (1, 1.5, 5).
 mempoolAllUnsetCase :: TestTree

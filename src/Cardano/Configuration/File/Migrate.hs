@@ -147,6 +147,8 @@ renamedFields =
   , ("TargetNumberOfActiveBigLedgerPeers", "DeadlineTargetNumberOfActiveBigLedgerPeers")
   , -- Mempool capacity override (lost the Mempool prefix)
     ("MempoolCapacityBytesOverride", "CapacityBytesOverride")
+  , -- Leios adaptive endorsements (lost the Leios prefix under the Leios section)
+    ("LeiosAdaptiveEndorsements", "AdaptiveEndorsements")
   ]
 
 -- | The old and current names of the mempool capacity override. Under either one
