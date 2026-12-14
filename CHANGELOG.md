@@ -21,6 +21,21 @@ decoder's message on one line, for a file that does not decode. The file is in
 genesis too. `refreshGenesisHashes` reports a file it cannot read in the same
 words.
 
+### Leios
+
+A new `Leios` section holds the Leios options. It has no defaults: an option it
+leaves out takes the consensus default. It is held in the new
+`leiosConfiguration` field, of type `LeiosConfiguration`, of both
+`NodeConfigurationFromFile` and `NodeConfiguration`.
+
+It takes `AnnouncementAgeLimits`, an object of two limits, in seconds: `Send`,
+the age past which the node neither relays an announcement nor offers at its
+point, and `Receive`, the age past which it disconnects an upstream peer that
+relays one. Both are required once the object is stated. `Send` cannot be
+negative and `Receive` must exceed it. Left out, the consensus defaults apply
+(300 and 600 seconds); a network whose immutable tip is only minutes old, such
+as a test network, needs smaller ones.
+
 ### Consensus
 
 The `Consensus` section now takes `PreparedForging`, whether the node starts

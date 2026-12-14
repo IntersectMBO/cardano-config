@@ -53,6 +53,7 @@ nodeConfigurationToJSON geneses nc =
     , "Mempool" .= toJSON (weakenMempool (mempoolConfiguration nc))
     , "Testing" .= toJSON (weakenTesting (testingConfiguration nc))
     , "Peras" .= toJSON (weakenPeras (perasConfiguration nc))
+    , "Leios" .= toJSON (leiosConfiguration nc)
     , "Runtime" .= runtimeValue nc
     ]
       <> tracingFields
