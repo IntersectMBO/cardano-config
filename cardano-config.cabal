@@ -66,6 +66,7 @@ library internal
     Cardano.Configuration.File
     Cardano.Configuration.File.Consensus
     Cardano.Configuration.File.Error
+    Cardano.Configuration.File.Leios
     Cardano.Configuration.File.Lint
     Cardano.Configuration.File.Mempool
     Cardano.Configuration.File.Merge
