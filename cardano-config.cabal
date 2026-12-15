@@ -99,7 +99,7 @@ library internal
     base >=4.18 && <4.23,
     bytestring ^>=0.11.5 || ^>=0.12,
     canonical-json ^>=0.6,
-    cardano-crypto-class ^>=2.6,
+    cardano-crypto-class ^>=2.7,
     cardano-crypto-wrapper ^>=1.8,
     cardano-ledger-alonzo >=1.17,
     cardano-ledger-byron >=1.3,
