@@ -1,6 +1,11 @@
 # Revision history for cardano-config
 
-## 3.0.0.0 -- unreleased
+## 3.0.0.1 -- 16-12-2026
+
+`migrate` nests a top-level `LeiosAnnouncementAgeLimits`, the name the node's
+own parser reads, under `Leios` as `AnnouncementAgeLimits`.
+
+## 3.0.0.0 -- 15-12-2026
 
 The configuration format moves to version 3, so the package version is
 `3.0.0.0`. A `cardano-config-3.x.x.x` reads every format version up to and

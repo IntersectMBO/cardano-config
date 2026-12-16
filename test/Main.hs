@@ -1531,7 +1531,9 @@ preparedForgingCase =
 -- | @Leios.AnnouncementAgeLimits@ is unset when left out, for the
 -- consensus defaults, and takes the two limits the configuration states. A
 -- receive limit that does not exceed the send limit is rejected, and so are a
--- negative send limit and an object that states only one limit.
+-- negative send limit and an object that states only one limit. The node's
+-- legacy top-level @LeiosAnnouncementAgeLimits@ migrates to
+-- @Leios.AnnouncementAgeLimits@.
 leiosAnnouncementAgeLimitsCase :: TestTree
 leiosAnnouncementAgeLimitsCase =
   testCase "AnnouncementAgeLimits takes both limits, with Receive above Send" $ do
@@ -1545,8 +1547,14 @@ leiosAnnouncementAgeLimitsCase =
         rejected = \case
           Left (C.SectionDecodeError "Leios" _) -> True
           _ -> False
+        legacyLimits = obj [("Send", Number 300), ("Receive", Number 600)]
+        legacy = fst (migrated (obj [("LeiosAnnouncementAgeLimits", legacyLimits)]))
+        legacyNested = atPath ["Configuration", "Leios", "AnnouncementAgeLimits"] legacy
+        legacyFlat = atPath ["Configuration", "LeiosAnnouncementAgeLimits"] legacy
     expectOk $ case (pair absent, pair stated) of
       (Right SNothing, Right (SJust (60, 120)))
+        | legacyNested /= Just legacyLimits || legacyFlat /= Nothing ->
+            Just ("migrate did not nest LeiosAnnouncementAgeLimits under Leios: " <> show legacy)
         | not (rejected equal) -> Just ("Receive equal to Send: " <> outcome equal)
         | not (rejected negative) -> Just ("a negative Send: " <> outcome negative)
         | not (rejected sendOnly) -> Just ("Send alone: " <> outcome sendOnly)

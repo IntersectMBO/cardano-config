@@ -147,6 +147,9 @@ renamedFields =
   , ("TargetNumberOfActiveBigLedgerPeers", "DeadlineTargetNumberOfActiveBigLedgerPeers")
   , -- Mempool capacity override (lost the Mempool prefix)
     ("MempoolCapacityBytesOverride", "CapacityBytesOverride")
+  , -- Leios announcement age limits (the node's flat legacy spelling, which the
+    -- grouping in 'reshape' then nests under Leios)
+    ("LeiosAnnouncementAgeLimits", "AnnouncementAgeLimits")
   ]
 
 -- | The old and current names of the mempool capacity override. Under either one
