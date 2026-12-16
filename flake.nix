@@ -37,7 +37,6 @@
       imports = recursiveImports [ ./perSystem ];
       systems = [
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-linux"
         "aarch64-darwin"
       ];
@@ -54,6 +53,11 @@
               pkg:
               builtins.elem (inputs.nixpkgs.lib.getName pkg) [
                 "prettyprinter-configurable-lib-prettyprinter-configurable"
+                # Pulled in by haskell-language-server in the dev shell.
+                # 0.4.0.0 declares `license: OtherLicense` (the LICENSE is
+                # BSD-style plus a public-domain dedication; 0.4.0.1 declares
+                # BSD-3-Clause).
+                "dependent-map-lib-dependent-map"
               ];
           };
           overlays = [
