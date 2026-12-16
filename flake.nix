@@ -23,12 +23,13 @@
     iohkNix.url = "github:input-output-hk/iohk-nix";
     flake-parts.url = "github:hercules-ci/flake-parts";
     CHaP = {
-      url = "github:intersectmbo/cardano-haskell-packages?ref=repo";
+      url = "github:intersectmbo/cardano-haskell-packages?ref=index-only";
       flake = false;
     };
   };
 
-  outputs = inputs:
+  outputs =
+    inputs:
     let
       inherit ((import ./flake/lib.nix { inherit inputs; }).flake.lib) recursiveImports;
     in

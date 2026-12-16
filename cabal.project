@@ -12,7 +12,7 @@ repository cardano-haskell-packages
 -- The index-states
 index-state:
   , hackage.haskell.org 2026-09-30T08:47:51Z
-  , cardano-haskell-packages 2026-11-24T14:20:18Z
+  , cardano-haskell-packages 2026-12-11T21:41:42Z
 
 packages:
   .
