@@ -60,6 +60,9 @@ negative and `Receive` must exceed it. Left out, the consensus defaults apply
 (300 and 600 seconds); a network whose immutable tip is only minutes old, such
 as a test network, needs smaller ones.
 
+`migrate` nests a top-level `LeiosAnnouncementAgeLimits`, the name the node's
+own parser reads, under `Leios` as `AnnouncementAgeLimits`.
+
 ### Consensus
 
 The `Consensus` section now takes `PreparedForging`, whether the node starts

@@ -85,6 +85,7 @@ section wins, and `migrate` raises a `SectionKeyCollision` warning.
 | `TargetNumberOfEstablishedBigLedgerPeers` | `DeadlineTargetNumberOfEstablishedBigLedgerPeers` |
 | `TargetNumberOfActiveBigLedgerPeers` | `DeadlineTargetNumberOfActiveBigLedgerPeers` |
 | `MempoolCapacityBytesOverride` | `CapacityBytesOverride` |
+| `LeiosAnnouncementAgeLimits` | `AnnouncementAgeLimits` (under `Leios`) |
 
 The sections lose their `Config` suffix. They are renamed only directly under
 `Configuration`, where sections live:
