@@ -39,6 +39,7 @@ module Cardano.Configuration.File
   , MempoolConfiguration (..)
   , PerasConfiguration (..)
   , LeiosConfiguration (..)
+  , LeiosAdaptiveEndorsements (..)
   , LeiosAnnouncementAgeLimits (..)
   , TracingConfiguration (..)
   , TracingConfigSource (..)
