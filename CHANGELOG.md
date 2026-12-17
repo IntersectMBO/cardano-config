@@ -17,6 +17,16 @@ default is still `"V1"`.
 "TxSubmissionLogic": { "V2": { "MaxTxIdsToRequest": 10, "MaxUnacknowledgedTxIds": 10 } }
 ```
 
+`migrate` rewrites `TxSubmissionLogicVersion: "TxSubmissionLogicV1"` to
+`TxSubmissionLogic: "V1"`, and `"TxSubmissionLogicV2"` to `{ "V2": {} }`, the
+V2 logic with its default settings. The node's flat
+`TxSubmissionMaxUnacknowledgedTxIds` and `TxSubmissionMaxTxIdsToRequest` move
+into the V2 object as `MaxUnacknowledgedTxIds` and `MaxTxIdsToRequest`. Under
+V1, stated or by default, `migrate` drops them, since the node ignores them
+there. A configuration with the old keys still loads, since the parser
+migrates it in memory with a `MigratedToCurrentFormat` warning; run `migrate`
+to update the file.
+
 In the Haskell API, the `txSubmissionLogicVersion` field of
 `NetworkConfiguration` is replaced by `txSubmissionLogic`, of the new type
 `TxSubmissionLogic`, whose `TxSubmissionLogicV2` constructor holds

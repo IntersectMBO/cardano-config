@@ -134,6 +134,7 @@ cases =
   , perasEnabledCase
   , preparedForgingCase
   , txSubmissionLogicCase
+  , txSubmissionLogicMigrateCase
   , leiosAnnouncementAgeLimitsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
@@ -1561,6 +1562,62 @@ txSubmissionLogicCase =
   logic v = inSection "Network" [("TxSubmissionLogic", v)]
   v2 fields = obj [("V2", obj fields)]
   outcome = either show (const "resolved")
+
+-- | The legacy @TxSubmissionLogicVersion@ migrates to @TxSubmissionLogic@
+-- under @Network@: V1 to @"V1"@, V2 to the V2 logic with its default
+-- settings. The node's flat @TxSubmissionMax*@ settings move into the V2
+-- object, where a setting the object already states wins with a warning, and
+-- are dropped under V1, stated or by default.
+txSubmissionLogicMigrateCase :: TestTree
+txSubmissionLogicMigrateCase =
+  testCase "migrate folds TxSubmissionLogicVersion and its flat settings into TxSubmissionLogic" $
+    expectOk $ case () of
+      _
+        | legacyOf "TxSubmissionLogicV1" /= Just (str "V1") ->
+            Just ("migrate of TxSubmissionLogicV1: " <> show (legacyOf "TxSubmissionLogicV1"))
+        | legacyOf "TxSubmissionLogicV2" /= Just (v2 []) ->
+            Just ("migrate of TxSubmissionLogicV2: " <> show (legacyOf "TxSubmissionLogicV2"))
+        | flatV2 /= Just (v2 [("MaxUnacknowledgedTxIds", Number 30), ("MaxTxIdsToRequest", Number 20)])
+            || not (null flatV2Warnings) ->
+            Just ("migrate of flat V2 settings: " <> show flatV2 <> " " <> show flatV2Warnings)
+        | flatV1 /= (Just (str "V1"), Nothing, Nothing) ->
+            Just ("migrate of flat V1 settings: " <> show flatV1)
+        | flatDefault /= (Nothing, Nothing, Nothing) ->
+            Just ("migrate of flat settings without a logic: " <> show flatDefault)
+        | stated /= Just (v2 [("MaxUnacknowledgedTxIds", Number 5), ("MaxTxIdsToRequest", Number 20)])
+            || statedWarnings /= [statedCollision] ->
+            Just
+              ("migrate of a flat setting the V2 object states: " <> show stated <> " " <> show statedWarnings)
+        | otherwise -> Nothing
+ where
+  v2 fields = obj [("V2", obj fields)]
+  logicAt = atPath ["Configuration", "Network", "TxSubmissionLogic"]
+  legacyOf version = logicAt (fst (migrated (obj [("TxSubmissionLogicVersion", str version)])))
+  -- The node's flat settings, beside its flat logic version.
+  flatSettings =
+    [ ("TxSubmissionMaxUnacknowledgedTxIds", Number 30)
+    , ("TxSubmissionMaxTxIdsToRequest", Number 20)
+    ]
+  withVersion version = obj (("TxSubmissionLogicVersion", str version) : flatSettings)
+  (flatV2Doc, flatV2Warnings) = migrated (withVersion "TxSubmissionLogicV2")
+  flatV2 = logicAt flatV2Doc
+  -- The logic, and whatever is left of the two flat settings under Network.
+  leftovers doc =
+    ( logicAt doc
+    , atPath ["Configuration", "Network", "TxSubmissionMaxUnacknowledgedTxIds"] doc
+    , atPath ["Configuration", "Network", "TxSubmissionMaxTxIdsToRequest"] doc
+    )
+  flatV1 = leftovers (fst (migrated (withVersion "TxSubmissionLogicV1")))
+  flatDefault = leftovers (fst (migrated (obj flatSettings)))
+  (statedDoc, statedWarnings) =
+    migrated $
+      obj
+        ( ("Network", obj [("TxSubmissionLogic", v2 [("MaxUnacknowledgedTxIds", Number 5)])])
+            : flatSettings
+        )
+  stated = logicAt statedDoc
+  statedCollision =
+    RenamedKeyCollision (T.pack "TxSubmissionMaxUnacknowledgedTxIds") (T.pack "MaxUnacknowledgedTxIds")
 
 -- | @Leios.AnnouncementAgeLimits@ is unset when left out, for the
 -- consensus defaults, and takes the two limits the configuration states. A
