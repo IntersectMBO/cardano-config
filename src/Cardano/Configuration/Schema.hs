@@ -44,7 +44,14 @@ import Cardano.Configuration.Common (defaultGrpcListenAddress, filePathFormatMar
 import Cardano.Configuration.File.Consensus (ConsensusConfiguration)
 import Cardano.Configuration.File.Leios (LeiosConfiguration)
 import Cardano.Configuration.File.Mempool (MempoolConfiguration)
-import Cardano.Configuration.File.Network (LocalConnectionsConfig, NetworkConfiguration)
+import Cardano.Configuration.File.Network
+  ( LocalConnectionsConfig
+  , NetworkConfiguration
+  , NodeTxSubmissionConfig (..)
+  , NumTxIdsToAck (..)
+  , NumTxIdsToReq (..)
+  , defaultNodeTxSubmissionConfig
+  )
 import Cardano.Configuration.File.Peras (PerasConfiguration)
 import Cardano.Configuration.File.Protocol (ProtocolConfiguration)
 import Cardano.Configuration.File.Storage (StorageConfiguration)
@@ -526,6 +533,17 @@ propertyDefaults =
     -- by 'Cardano.Configuration.Common.defaultGrpcListenAddress', which is
     -- also where this value comes from, so the two cannot drift.
     ("GrpcListenAddress", String (T.pack (show defaultGrpcListenAddress)))
+  , -- The V2 tx-submission settings default inside the V2 object, which the
+    -- defaults files do not state (they choose V1). Taken from
+    -- 'defaultNodeTxSubmissionConfig', which the codec applies.
+
+    ( "MaxUnacknowledgedTxIds"
+    , toJSON (getNumTxIdsToAck (maxNumUnacknowledgedTxIds defaultNodeTxSubmissionConfig))
+    )
+  ,
+    ( "MaxTxIdsToRequest"
+    , toJSON (getNumTxIdsToReq (maxNumTxIdsToRequest defaultNodeTxSubmissionConfig))
+    )
   ]
 
 -- | Lift the file-path sentinel ('filePathFormatMarker') carried in a

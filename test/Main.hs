@@ -133,6 +133,7 @@ cases =
   , experimentalHardForksDefaultCase
   , perasEnabledCase
   , preparedForgingCase
+  , txSubmissionLogicCase
   , leiosAnnouncementAgeLimitsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
@@ -1527,6 +1528,39 @@ preparedForgingCase =
               <> "; 1: "
               <> either show (const "resolved") n
           )
+
+-- | @TxSubmissionLogic@ defaults to @"V1"@. @{ "V2": {} }@ is the V2 logic
+-- with ten of each txid count, and the V2 object takes the counts the
+-- configuration states. A count of 0 is rejected, and so is a V1 that carries
+-- settings.
+txSubmissionLogicCase :: TestTree
+txSubmissionLogicCase =
+  testCase "TxSubmissionLogic defaults to V1, and only V2 takes the txid counts" $ do
+    absent <- resolvePatched (obj [])
+    v2Defaults <- resolvePatched (logic (v2 []))
+    v2Stated <-
+      resolvePatched
+        (logic (v2 [("MaxUnacknowledgedTxIds", Number 30), ("MaxTxIdsToRequest", Number 20)]))
+    zero <- resolvePatched (logic (v2 [("MaxTxIdsToRequest", Number 0)]))
+    v1WithSettings <- resolvePatched (logic (obj [("V1", obj [("MaxTxIdsToRequest", Number 3)])]))
+    let logicOf = fmap (runIdentity . C.txSubmissionLogic . C.networkConfiguration)
+        rejected = \case
+          Left (C.SectionDecodeError "Network" _) -> True
+          _ -> False
+    expectOk $ case (logicOf absent, logicOf v2Defaults, logicOf v2Stated) of
+      ( Right C.TxSubmissionLogicV1
+        , Right (C.TxSubmissionLogicV2 (C.NodeTxSubmissionConfig 10 10))
+        , Right (C.TxSubmissionLogicV2 (C.NodeTxSubmissionConfig 30 20))
+        )
+          | not (rejected zero) -> Just ("a count of 0: " <> outcome zero)
+          | not (rejected v1WithSettings) -> Just ("V1 with settings: " <> outcome v1WithSettings)
+          | otherwise -> Nothing
+      (a, d, st) ->
+        Just ("absent: " <> show a <> "; V2 {}: " <> show d <> "; V2 30/20: " <> show st)
+ where
+  logic v = inSection "Network" [("TxSubmissionLogic", v)]
+  v2 fields = obj [("V2", obj fields)]
+  outcome = either show (const "resolved")
 
 -- | @Leios.AnnouncementAgeLimits@ is unset when left out, for the
 -- consensus defaults, and takes the two limits the configuration states. A

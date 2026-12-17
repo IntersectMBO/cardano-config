@@ -507,15 +507,50 @@
                             "title": "TxSubmissionInitDelay",
                             "type": "number"
                         },
-                        "TxSubmissionLogicVersion": {
-                            "default": "TxSubmissionLogicV1",
-                            "description": "Which tx-submission inbound logic to run",
-                            "enum": [
-                                "TxSubmissionLogicV1",
-                                "TxSubmissionLogicV2"
+                        "TxSubmissionLogic": {
+                            "anyOf": [
+                                {
+                                    "const": "V1",
+                                    "title": "V1",
+                                    "type": "string"
+                                },
+                                {
+                                    "description": "TxSubmissionLogicV2",
+                                    "properties": {
+                                        "V2": {
+                                            "description": "The V2 inbound logic and its settings\nNodeTxSubmissionConfig",
+                                            "properties": {
+                                                "MaxTxIdsToRequest": {
+                                                    "default": 10,
+                                                    "description": "The most txids the node requests from a peer at a time",
+                                                    "maximum": 65535,
+                                                    "minimum": 1,
+                                                    "title": "MaxTxIdsToRequest",
+                                                    "type": "integer"
+                                                },
+                                                "MaxUnacknowledgedTxIds": {
+                                                    "default": 10,
+                                                    "description": "Tx-submission window: the most txids a peer may hold unacknowledged",
+                                                    "maximum": 65535,
+                                                    "minimum": 1,
+                                                    "title": "MaxUnacknowledgedTxIds",
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "title": "V2",
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "V2"
+                                    ],
+                                    "title": "Object",
+                                    "type": "object"
+                                }
                             ],
-                            "title": "TxSubmissionLogicVersion",
-                            "type": "string"
+                            "default": "V1",
+                            "description": "Which tx-submission inbound logic to run, with the V2 logic's settings",
+                            "title": "TxSubmissionLogic"
                         }
                     },
                     "title": "Network",

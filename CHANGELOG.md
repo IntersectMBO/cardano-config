@@ -1,5 +1,36 @@
 # Revision history for cardano-config
 
+## Unreleased
+
+### The tx-submission logic carries the V2 settings
+
+The `Network` section's `TxSubmissionLogicVersion` is replaced by
+`TxSubmissionLogic`, which is either `"V1"` or `{ "V2": { … } }`. The V2 object
+takes `MaxUnacknowledgedTxIds`, the tx-submission window, and
+`MaxTxIdsToRequest`, the most txids the node requests from a peer at a time.
+Both default to 10 and must be at least 1. Only the V2 logic reads them, so
+only V2 takes them: V1 runs with `ouroboros-network`'s fixed settings. The
+default is still `"V1"`.
+
+```json
+"TxSubmissionLogic": "V1"
+"TxSubmissionLogic": { "V2": { "MaxTxIdsToRequest": 10, "MaxUnacknowledgedTxIds": 10 } }
+```
+
+In the Haskell API, the `txSubmissionLogicVersion` field of
+`NetworkConfiguration` is replaced by `txSubmissionLogic`, of the new type
+`TxSubmissionLogic`, whose `TxSubmissionLogicV2` constructor holds
+`cardano-diffusion`'s `NodeTxSubmissionConfig`, re-exported with
+`defaultNodeTxSubmissionConfig`. The package now depends on
+`cardano-diffusion`. `txSubmissionLogicParameters` gives the
+`TxSubmissionLogicVersion` and `NodeTxSubmissionConfig` that
+`mkDefaultMiniProtocolParameters` takes, so a consumer builds the node's
+mini-protocol parameters with
+`uncurry mkDefaultMiniProtocolParameters (txSubmissionLogicParameters logic)`.
+`TxSubmissionLogicVersion` is no longer re-exported, since its constructors
+share their names with `TxSubmissionLogic`'s: import it from
+`ouroboros-network`.
+
 ## 3.0.0.1 -- 16-12-2026
 
 `migrate` nests a top-level `LeiosAnnouncementAgeLimits`, the name the node's
