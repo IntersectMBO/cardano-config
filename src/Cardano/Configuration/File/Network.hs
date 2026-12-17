@@ -43,7 +43,7 @@ import Data.Aeson (FromJSON, ToJSON)
 import Data.Functor.Identity (Identity (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Time.Clock (DiffTime)
-import Data.Word (Word32)
+import Data.Word (Word16, Word32)
 import GHC.Generics (Generic)
 import Ouroboros.Network.DiffusionMode (DiffusionMode (..))
 import Ouroboros.Network.PeerSelection.Governor.Types (PeerSelectionTargets (..))
@@ -175,6 +175,8 @@ data NetworkConfiguration f = NetworkConfiguration
   , experimentalProtocolsEnabled :: f Bool
   , txSubmissionLogicVersion :: f TxSubmissionLogicVersion
   , txSubmissionInitDelay :: f DiffTime
+  , txSubmissionMaxUnacknowledgedTxIds :: f Word16
+  , txSubmissionMaxTxIdsToRequest :: f Word16
   }
   deriving Generic
 
@@ -270,6 +272,14 @@ instance HasCodec (NetworkConfiguration StrictMaybe) where
           diffTimeCodec
           "Tx-submission initial delay, in seconds"
           .= txSubmissionInitDelay
+        <*> optionalFieldStrict
+          "TxSubmissionMaxUnacknowledgedTxIds"
+          "Tx-submission window: the most txids a peer may hold unacknowledged"
+          .= txSubmissionMaxUnacknowledgedTxIds
+        <*> optionalFieldStrict
+          "TxSubmissionMaxTxIdsToRequest"
+          "The most txids the node requests from a peer at a time"
+          .= txSubmissionMaxTxIdsToRequest
 
 -- | Resolve the three accepted-connection limits, each of which the base
 -- defaults always supply. A limit is named with its key path, so the error says
@@ -313,6 +323,9 @@ finalizeNetwork c = do
   experimental <- requireField "ExperimentalProtocolsEnabled" (experimentalProtocolsEnabled c)
   txLogic <- requireField "TxSubmissionLogicVersion" (txSubmissionLogicVersion c)
   txInitDelay <- requireField "TxSubmissionInitDelay" (txSubmissionInitDelay c)
+  txMaxUnacked <-
+    requireField "TxSubmissionMaxUnacknowledgedTxIds" (txSubmissionMaxUnacknowledgedTxIds c)
+  txMaxToRequest <- requireField "TxSubmissionMaxTxIdsToRequest" (txSubmissionMaxTxIdsToRequest c)
   pure $
     NetworkConfiguration
       { diffusionMode = diffusionMode'
@@ -343,6 +356,8 @@ finalizeNetwork c = do
       , experimentalProtocolsEnabled = experimental
       , txSubmissionLogicVersion = txLogic
       , txSubmissionInitDelay = txInitDelay
+      , txSubmissionMaxUnacknowledgedTxIds = txMaxUnacked
+      , txSubmissionMaxTxIdsToRequest = txMaxToRequest
       }
 
 -- | The deadline peer selection targets as @ouroboros-network@ takes them, or

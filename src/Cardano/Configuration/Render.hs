@@ -158,6 +158,8 @@ weakenNetwork n =
     , File.experimentalProtocolsEnabled = j (File.experimentalProtocolsEnabled n)
     , File.txSubmissionLogicVersion = j (File.txSubmissionLogicVersion n)
     , File.txSubmissionInitDelay = j (File.txSubmissionInitDelay n)
+    , File.txSubmissionMaxUnacknowledgedTxIds = j (File.txSubmissionMaxUnacknowledgedTxIds n)
+    , File.txSubmissionMaxTxIdsToRequest = j (File.txSubmissionMaxTxIdsToRequest n)
     }
 
 weakenLocalConnections ::

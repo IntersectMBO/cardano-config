@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: cardano-config
-version: 3.0.0.1
+version: 3.0.1.0
 synopsis: Cardano-node configuration parsing
 description:
   Datatypes and parsers for optparse-applicative and from YAML/JSON for the @cardano-node@ configuration.

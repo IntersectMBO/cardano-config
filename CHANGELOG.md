@@ -1,5 +1,17 @@
 # Revision history for cardano-config
 
+## 3.0.1.0 -- Unreleased
+
+### Tx-submission window
+
+The `Network` section now takes `TxSubmissionMaxUnacknowledgedTxIds`, the
+tx-submission window, and `TxSubmissionMaxTxIdsToRequest`, the most txids the
+node requests from a peer at a time. Both default to 10, as in
+`ouroboros-network`. They are held in the new
+`txSubmissionMaxUnacknowledgedTxIds` and `txSubmissionMaxTxIdsToRequest` fields
+of `NetworkConfiguration`, so code that builds it with the positional
+constructor has to change.
+
 ## 3.0.0.1 -- 16-12-2026
 
 `migrate` nests a top-level `LeiosAnnouncementAgeLimits`, the name the node's

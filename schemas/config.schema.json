@@ -516,6 +516,22 @@
                             ],
                             "title": "TxSubmissionLogicVersion",
                             "type": "string"
+                        },
+                        "TxSubmissionMaxTxIdsToRequest": {
+                            "default": 10,
+                            "description": "The most txids the node requests from a peer at a time",
+                            "maximum": 65535,
+                            "minimum": 0,
+                            "title": "TxSubmissionMaxTxIdsToRequest",
+                            "type": "integer"
+                        },
+                        "TxSubmissionMaxUnacknowledgedTxIds": {
+                            "default": 10,
+                            "description": "Tx-submission window: the most txids a peer may hold unacknowledged",
+                            "maximum": 65535,
+                            "minimum": 0,
+                            "title": "TxSubmissionMaxUnacknowledgedTxIds",
+                            "type": "integer"
                         }
                     },
                     "title": "Network",

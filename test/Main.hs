@@ -133,6 +133,7 @@ cases =
   , experimentalHardForksDefaultCase
   , perasEnabledCase
   , preparedForgingCase
+  , txSubmissionWindowCase
   , leiosAnnouncementAgeLimitsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
@@ -1527,6 +1528,35 @@ preparedForgingCase =
               <> "; 1: "
               <> either show (const "resolved") n
           )
+
+-- | The tx-submission window and request size default to 10 each, and take
+-- the values the configuration states. A legacy top-level key nests under
+-- @Network@.
+txSubmissionWindowCase :: TestTree
+txSubmissionWindowCase =
+  testCase "the tx-submission window and request size default to 10" $ do
+    absent <- resolvePatched (obj [])
+    stated <-
+      resolvePatched $
+        inSection
+          "Network"
+          [ ("TxSubmissionMaxUnacknowledgedTxIds", Number 30)
+          , ("TxSubmissionMaxTxIdsToRequest", Number 20)
+          ]
+    let window = fmap (windowOf . C.networkConfiguration)
+        windowOf n =
+          ( runIdentity (C.txSubmissionMaxUnacknowledgedTxIds n)
+          , runIdentity (C.txSubmissionMaxTxIdsToRequest n)
+          )
+        legacy =
+          atPath ["Configuration", "Network", "TxSubmissionMaxUnacknowledgedTxIds"] $
+            fst (migrated (obj [("TxSubmissionMaxUnacknowledgedTxIds", Number 30)]))
+    expectOk $ case (window absent, window stated) of
+      (Right (10, 10), Right (30, 20))
+        | legacy /= Just (Number 30) ->
+            Just ("migrate did not nest TxSubmissionMaxUnacknowledgedTxIds under Network: " <> show legacy)
+        | otherwise -> Nothing
+      (a, st) -> Just ("absent: " <> show a <> "; stated: " <> show st)
 
 -- | @Leios.AnnouncementAgeLimits@ is unset when left out, for the
 -- consensus defaults, and takes the two limits the configuration states. A
