@@ -1,5 +1,5 @@
 {
-    "Version": 3,
+    "Version": 4,
     "Configuration": {
         "Consensus": {
             "ConsensusMode": "PraosMode",
@@ -53,7 +53,7 @@
             "SyncTargetNumberOfRootPeers": 0,
             "TimeWaitTimeout": 60,
             "TxSubmissionInitDelay": 60,
-            "TxSubmissionLogicVersion": "TxSubmissionLogicV1"
+            "TxSubmissionLogic": "V1"
         },
         "Peras": {
             "PerasEnabled": false

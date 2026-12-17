@@ -133,6 +133,8 @@ cases =
   , experimentalHardForksDefaultCase
   , perasEnabledCase
   , preparedForgingCase
+  , txSubmissionLogicCase
+  , txSubmissionLogicMigrateCase
   , leiosAnnouncementAgeLimitsCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
@@ -318,10 +320,11 @@ migrateCase =
 
 -- | 'migrate' brings every document it accepts to the current format version,
 -- which is why there is one parse path rather than one per version. A legacy
--- document, a version-1 document and a version-2 document all come out at
+-- document and a version-1, version-2 or version-3 document all come out at
 -- 'currentFormatVersion', with the @$schema@ that goes with it. Reading a
--- version-1 or a version-2 document still works and reports
--- 'OutdatedFormatVersion'. A version past the newest is
+-- version-1, version-2 or version-3 document still works and reports
+-- 'OutdatedFormatVersion', and the version-3 @TxSubmissionLogicVersion@ is
+-- read as the version-4 @TxSubmissionLogic@. A version past the newest is
 -- rejected, naming it, and so is one below the oldest: 1 is the lowest version
 -- there has ever been, so 0 names no format, and without the check it would be
 -- read as a legacy document and quietly migrated.
@@ -335,17 +338,22 @@ formatVersionCompatibilityCase =
     v2Path <- getDataFileName "test/examples/version2.json"
     v2 <- decodeData "test/examples/version2.json" :: IO (Either String Value)
     (parsedV2, warningsV2) <- parseConfigurationFiles v2Path
+    v3Path <- getDataFileName "test/examples/version3.json"
+    v3 <- decodeData "test/examples/version3.json" :: IO (Either String Value)
+    (parsedV3, warningsV3) <- parseConfigurationFiles v3Path
     unsupportedPath <- getDataFileName "test/examples/version-unsupported.json"
     unsupported <- try (parseConfigurationFiles unsupportedPath)
     nonPositivePath <- getDataFileName "test/examples/version-nonpositive.json"
     nonPositive <- try (parseConfigurationFiles nonPositivePath)
-    expectOk $ case (older, v2, legacy) of
-      (Left err, _, _) -> Just ("could not read the version-1 fixture: " <> err)
-      (_, Left err, _) -> Just ("could not read the version-2 fixture: " <> err)
-      (_, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
-      (Right olderValue, Right v2Value, Right legacyValue)
+    expectOk $ case (older, v2, v3, legacy) of
+      (Left err, _, _, _) -> Just ("could not read the version-1 fixture: " <> err)
+      (_, Left err, _, _) -> Just ("could not read the version-2 fixture: " <> err)
+      (_, _, Left err, _) -> Just ("could not read the version-3 fixture: " <> err)
+      (_, _, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
+      (Right olderValue, Right v2Value, Right v3Value, Right legacyValue)
         | not (upgraded olderValue) -> Just "a version-1 document was not upgraded"
         | not (upgraded v2Value) -> Just "a version-2 document was not upgraded"
+        | not (upgraded v3Value) -> Just "a version-3 document was not upgraded"
         | not (upgraded legacyValue) -> Just "a legacy document was not upgraded"
         | OutdatedFormatVersion 1 currentFormatVersion `notElem` warnings ->
             Just ("reading a version-1 document did not report it: " <> show warnings)
@@ -353,6 +361,16 @@ formatVersionCompatibilityCase =
             Just ("reading a version-2 document did not report it: " <> show warningsV2)
         | Left err <- resolveConfiguration (C.defaultCliArgs v2Path) parsedV2 ->
             Just ("the version-2 document did not resolve: " <> show err)
+        | OutdatedFormatVersion 3 currentFormatVersion `notElem` warningsV3 ->
+            Just ("reading a version-3 document did not report it: " <> show warningsV3)
+        -- Version 3 wrote TxSubmissionLogicVersion, which version 4 reads as
+        -- TxSubmissionLogic.
+        | Left err <- resolveConfiguration (C.defaultCliArgs v3Path) parsedV3 ->
+            Just ("the version-3 document did not resolve: " <> show err)
+        | Right (resolvedV3, _) <- resolveConfiguration (C.defaultCliArgs v3Path) parsedV3
+        , let logic = runIdentity (C.txSubmissionLogic (C.networkConfiguration resolvedV3))
+        , logic /= C.TxSubmissionLogicV2 C.defaultNodeTxSubmissionConfig ->
+            Just ("the version-3 document's TxSubmissionLogicVersion was not migrated: " <> show logic)
         | otherwise -> case resolveConfiguration (C.defaultCliArgs olderPath) parsed of
             Left err -> Just ("the version-1 document did not resolve: " <> show err)
             Right _ -> case (unsupported, nonPositive) of
@@ -1527,6 +1545,95 @@ preparedForgingCase =
               <> "; 1: "
               <> either show (const "resolved") n
           )
+
+-- | @TxSubmissionLogic@ defaults to @"V1"@. @{ "V2": {} }@ is the V2 logic
+-- with ten of each txid count, and the V2 object takes the counts the
+-- configuration states. A count of 0 is rejected, and so is a V1 that carries
+-- settings.
+txSubmissionLogicCase :: TestTree
+txSubmissionLogicCase =
+  testCase "TxSubmissionLogic defaults to V1, and only V2 takes the txid counts" $ do
+    absent <- resolvePatched (obj [])
+    v2Defaults <- resolvePatched (logic (v2 []))
+    v2Stated <-
+      resolvePatched
+        (logic (v2 [("MaxUnacknowledgedTxIds", Number 30), ("MaxTxIdsToRequest", Number 20)]))
+    zero <- resolvePatched (logic (v2 [("MaxTxIdsToRequest", Number 0)]))
+    v1WithSettings <- resolvePatched (logic (obj [("V1", obj [("MaxTxIdsToRequest", Number 3)])]))
+    let logicOf = fmap (runIdentity . C.txSubmissionLogic . C.networkConfiguration)
+        rejected = \case
+          Left (C.SectionDecodeError "Network" _) -> True
+          _ -> False
+    expectOk $ case (logicOf absent, logicOf v2Defaults, logicOf v2Stated) of
+      ( Right C.TxSubmissionLogicV1
+        , Right (C.TxSubmissionLogicV2 (C.NodeTxSubmissionConfig 10 10))
+        , Right (C.TxSubmissionLogicV2 (C.NodeTxSubmissionConfig 30 20))
+        )
+          | not (rejected zero) -> Just ("a count of 0: " <> outcome zero)
+          | not (rejected v1WithSettings) -> Just ("V1 with settings: " <> outcome v1WithSettings)
+          | otherwise -> Nothing
+      (a, d, st) ->
+        Just ("absent: " <> show a <> "; V2 {}: " <> show d <> "; V2 30/20: " <> show st)
+ where
+  logic v = inSection "Network" [("TxSubmissionLogic", v)]
+  v2 fields = obj [("V2", obj fields)]
+  outcome = either show (const "resolved")
+
+-- | The legacy @TxSubmissionLogicVersion@ migrates to @TxSubmissionLogic@
+-- under @Network@: V1 to @"V1"@, V2 to the V2 logic with its default
+-- settings. The node's flat @TxSubmissionMax*@ settings move into the V2
+-- object, where a setting the object already states wins with a warning, and
+-- are dropped under V1, stated or by default.
+txSubmissionLogicMigrateCase :: TestTree
+txSubmissionLogicMigrateCase =
+  testCase "migrate folds TxSubmissionLogicVersion and its flat settings into TxSubmissionLogic" $
+    expectOk $ case () of
+      _
+        | legacyOf "TxSubmissionLogicV1" /= Just (str "V1") ->
+            Just ("migrate of TxSubmissionLogicV1: " <> show (legacyOf "TxSubmissionLogicV1"))
+        | legacyOf "TxSubmissionLogicV2" /= Just (v2 []) ->
+            Just ("migrate of TxSubmissionLogicV2: " <> show (legacyOf "TxSubmissionLogicV2"))
+        | flatV2 /= Just (v2 [("MaxUnacknowledgedTxIds", Number 30), ("MaxTxIdsToRequest", Number 20)])
+            || not (null flatV2Warnings) ->
+            Just ("migrate of flat V2 settings: " <> show flatV2 <> " " <> show flatV2Warnings)
+        | flatV1 /= (Just (str "V1"), Nothing, Nothing) ->
+            Just ("migrate of flat V1 settings: " <> show flatV1)
+        | flatDefault /= (Nothing, Nothing, Nothing) ->
+            Just ("migrate of flat settings without a logic: " <> show flatDefault)
+        | stated /= Just (v2 [("MaxUnacknowledgedTxIds", Number 5), ("MaxTxIdsToRequest", Number 20)])
+            || statedWarnings /= [statedCollision] ->
+            Just
+              ("migrate of a flat setting the V2 object states: " <> show stated <> " " <> show statedWarnings)
+        | otherwise -> Nothing
+ where
+  v2 fields = obj [("V2", obj fields)]
+  logicAt = atPath ["Configuration", "Network", "TxSubmissionLogic"]
+  legacyOf version = logicAt (fst (migrated (obj [("TxSubmissionLogicVersion", str version)])))
+  -- The node's flat settings, beside its flat logic version.
+  flatSettings =
+    [ ("TxSubmissionMaxUnacknowledgedTxIds", Number 30)
+    , ("TxSubmissionMaxTxIdsToRequest", Number 20)
+    ]
+  withVersion version = obj (("TxSubmissionLogicVersion", str version) : flatSettings)
+  (flatV2Doc, flatV2Warnings) = migrated (withVersion "TxSubmissionLogicV2")
+  flatV2 = logicAt flatV2Doc
+  -- The logic, and whatever is left of the two flat settings under Network.
+  leftovers doc =
+    ( logicAt doc
+    , atPath ["Configuration", "Network", "TxSubmissionMaxUnacknowledgedTxIds"] doc
+    , atPath ["Configuration", "Network", "TxSubmissionMaxTxIdsToRequest"] doc
+    )
+  flatV1 = leftovers (fst (migrated (withVersion "TxSubmissionLogicV1")))
+  flatDefault = leftovers (fst (migrated (obj flatSettings)))
+  (statedDoc, statedWarnings) =
+    migrated $
+      obj
+        ( ("Network", obj [("TxSubmissionLogic", v2 [("MaxUnacknowledgedTxIds", Number 5)])])
+            : flatSettings
+        )
+  stated = logicAt statedDoc
+  statedCollision =
+    RenamedKeyCollision (T.pack "TxSubmissionMaxUnacknowledgedTxIds") (T.pack "MaxUnacknowledgedTxIds")
 
 -- | @Leios.AnnouncementAgeLimits@ is unset when left out, for the
 -- consensus defaults, and takes the two limits the configuration states. A

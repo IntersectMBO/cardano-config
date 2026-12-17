@@ -156,7 +156,7 @@ weakenNetwork n =
     , File.peerSharing = File.peerSharing n
     , File.responderCoreAffinityPolicy = j (File.responderCoreAffinityPolicy n)
     , File.experimentalProtocolsEnabled = j (File.experimentalProtocolsEnabled n)
-    , File.txSubmissionLogicVersion = j (File.txSubmissionLogicVersion n)
+    , File.txSubmissionLogic = j (File.txSubmissionLogic n)
     , File.txSubmissionInitDelay = j (File.txSubmissionInitDelay n)
     }
 

@@ -41,3 +41,4 @@ if impl(ghc >=9.14)
     , dictionary-sharing:containers
     , dependent-map:containers
     , safe-wild-cards:template-haskell
+    , tdigest:base

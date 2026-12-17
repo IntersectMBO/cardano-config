@@ -53,7 +53,12 @@ module Cardano.Configuration
   , File.GrpcTlsFiles (..)
   , File.defaultGrpcListenAddress
   , File.ResponderCoreAffinityPolicy (..)
-  , File.TxSubmissionLogicVersion (..)
+  , File.TxSubmissionLogic (..)
+  , File.txSubmissionLogicParameters
+  , File.NodeTxSubmissionConfig (..)
+  , File.defaultNodeTxSubmissionConfig
+  , File.NumTxIdsToAck (..)
+  , File.NumTxIdsToReq (..)
 
     -- ** Testing
   , File.TestingConfiguration (..)

@@ -44,6 +44,12 @@
 --     @Interval@\/@Offset@, and the flat @V2LSM@ backend keys are folded into the
 --     tagged @Backend: { "LSM": … }@ form the @LedgerDB@ codec reads (see
 --     'nestSnapshotOptions'\/'renameSnapshotOptions'\/'nestBackend');
+--   * @TxSubmissionLogicVersion@ becomes @TxSubmissionLogic@, its
+--     @"TxSubmissionLogicV1"@\/@"TxSubmissionLogicV2"@ value rewritten to
+--     @"V1"@\/@{ "V2": {} }@ (see 'txSubmissionLogicValue'), and the node's
+--     flat @TxSubmissionMaxUnacknowledgedTxIds@\/@TxSubmissionMaxTxIdsToRequest@
+--     move into the V2 object, or are dropped under V1, which ignores them
+--     (see 'foldTxSubmissionSettings');
 --   * the flat tracing keys that @trace-dispatcher@'s own parser reads (its
 --     legacy format: @TraceOptions@, @TraceOptionForwarder@, …) are gathered
 --     verbatim into an inline @HermodTracing@ object, a top-level @ApplicationName@
@@ -150,7 +156,68 @@ renamedFields =
   , -- Leios announcement age limits (the node's flat legacy spelling, which the
     -- grouping in 'reshape' then nests under Leios)
     ("LeiosAnnouncementAgeLimits", "AnnouncementAgeLimits")
+  , -- The tx-submission logic, now a tagged value that carries the V2 settings
+    -- (the value is rewritten too, see 'txSubmissionLogicValue')
+    ("TxSubmissionLogicVersion", "TxSubmissionLogic")
   ]
+
+-- | The node's flat tx-submission settings, as @(flat name, name inside the
+-- V2 object)@. The node reads them at the top level, beside
+-- @TxSubmissionLogicVersion@; here they belong to the V2 logic (see
+-- 'foldTxSubmissionSettings').
+txSubmissionSettingKeys :: [(Text, Text)]
+txSubmissionSettingKeys =
+  [ ("TxSubmissionMaxUnacknowledgedTxIds", "MaxUnacknowledgedTxIds")
+  , ("TxSubmissionMaxTxIdsToRequest", "MaxTxIdsToRequest")
+  ]
+
+-- | Fold the flat tx-submission settings, which 'reshape' has grouped under
+-- @Network@, into the logic they belong to:
+--
+--   * with @TxSubmissionLogic: { "V2": … }@ they move into the V2 object,
+--     under their current names. A setting the V2 object already states wins,
+--     with a 'RenamedKeyCollision' warning;
+--   * with @"V1"@, or no @TxSubmissionLogic@ (the default is V1), they are
+--     dropped, since the node ignores them under V1;
+--   * with any other value they are left in place, for the parser to reject
+--     that value.
+foldTxSubmissionSettings :: KM.KeyMap Value -> (KM.KeyMap Value, [ConfigWarning])
+foldTxSubmissionSettings configuration = case KM.lookup "Network" configuration of
+  Just (Object network)
+    | not (null settings) ->
+        case KM.lookup "TxSubmissionLogic" rest of
+          Just (Object logic)
+            | Just (Object v2) <- KM.lookup "V2" logic ->
+                ( withNetwork $
+                    KM.insert
+                      "TxSubmissionLogic"
+                      (Object (KM.insert "V2" (Object (KM.union v2 added)) logic))
+                      rest
+                , [RenamedKeyCollision old new | (old, new, _) <- settings, K.fromText new `KM.member` v2]
+                )
+          Just (String "V1") -> (withNetwork rest, [])
+          Nothing -> (withNetwork rest, [])
+          _ -> (configuration, [])
+   where
+    settings =
+      [ (old, new, v)
+      | (old, new) <- txSubmissionSettingKeys
+      , Just v <- [KM.lookup (K.fromText old) network]
+      ]
+    added = KM.fromList [(K.fromText new, v) | (_, new, v) <- settings]
+    rest = foldr (KM.delete . K.fromText . fst) network txSubmissionSettingKeys
+    withNetwork n = KM.insert "Network" (Object n) configuration
+  _ -> (configuration, [])
+
+-- | The value of a legacy @TxSubmissionLogicVersion@ in the current
+-- @TxSubmissionLogic@ form: @"TxSubmissionLogicV1"@ becomes @"V1"@ and
+-- @"TxSubmissionLogicV2"@ becomes @{ "V2": {} }@, the V2 logic with its default
+-- settings. Any other value is kept, for the parser to reject.
+txSubmissionLogicValue :: Value -> Value
+txSubmissionLogicValue = \case
+  String "TxSubmissionLogicV1" -> String "V1"
+  String "TxSubmissionLogicV2" -> Object (KM.singleton "V2" (Object KM.empty))
+  v -> v
 
 -- | The old and current names of the mempool capacity override. Under either one
 -- @migrate@ drops a @"NoOverride"@ value: omitting the key is now the only way to
@@ -247,6 +314,7 @@ renameLegacy (Object o0) =
     | K.toText k == "AcceptedConnectionsLimit" = (renameTopKeys acceptedConnectionsLimitFields v, [])
     | K.toText k == "LedgerDB" =
         let (v', w) = renameSnapshotOptions (nestSnapshotOptions v) in (nestBackend v', w)
+    | K.toText k == "TxSubmissionLogicVersion" = (txSubmissionLogicValue v, [])
     | otherwise = (v, [])
 renameLegacy (Array a) =
   let results = fmap renameLegacy a
@@ -391,8 +459,8 @@ reshape (Object top)
             KM.insert "$schema" schemaValue $
               KM.insert "Version" version $
                 withMinNodeVersion $
-                  KM.singleton "Configuration" (Object configuration)
-        , collisionWarnings <> shadowedWarnings
+                  KM.singleton "Configuration" (Object configuration')
+        , collisionWarnings <> shadowedWarnings <> txSubmissionWarnings
         )
  where
   declared = KM.lookup "Version" top
@@ -474,6 +542,9 @@ reshape (Object top)
   -- key lives now, and the flat copy is left over from before the envelope.
   -- Merging would let whichever of the two the fold reaches last win.
   configuration = KM.foldrWithKey place KM.empty renamedBody
+  -- Once grouped, the node's flat tx-submission settings sit under Network,
+  -- beside the logic they belong to.
+  (configuration', txSubmissionWarnings) = foldTxSubmissionSettings configuration
   place k v
     | K.toText k `elem` tracingObsoleteKeys = id
     | Just nesting <- nestingOf k =
@@ -488,6 +559,7 @@ reshape (Object top)
   nestingOf k
     | key `elem` tracingLegacyKeys = Just ("HermodTracing", k)
     | key == "ApplicationName" = Just ("HermodTracing", K.fromText "TraceOptionNodeName")
+    | key `elem` map fst txSubmissionSettingKeys = Just ("Network", k)
     | Just section <- lookup key propertyToSection = Just (section, k)
     | otherwise = Nothing
    where

@@ -1,5 +1,56 @@
 # Revision history for cardano-config
 
+## 4.0.0.0 -- Unreleased
+
+The configuration format moves to version 4, so the package version is
+`4.0.0.0`. A `cardano-config-4.x.x.x` reads every format version up to and
+including 4, and writes 4. The schema is published under the new `v4` tag, which
+is cut with this release.
+
+Version 4 replaces `Network.TxSubmissionLogicVersion` with
+`Network.TxSubmissionLogic`, described below. You do not have to migrate on
+disk: the parser migrates a version 3 document in memory before it reads it,
+and reports `OutdatedFormatVersion`.
+
+### The tx-submission logic carries the V2 settings
+
+The `Network` section's `TxSubmissionLogicVersion` is replaced by
+`TxSubmissionLogic`, which is either `"V1"` or `{ "V2": { … } }`. The V2 object
+takes `MaxUnacknowledgedTxIds`, the tx-submission window, and
+`MaxTxIdsToRequest`, the most txids the node requests from a peer at a time.
+Both default to 10 and must be at least 1. Only the V2 logic reads them, so
+only V2 takes them: V1 runs with `ouroboros-network`'s fixed settings. The
+default is still `"V1"`.
+
+```json
+"TxSubmissionLogic": "V1"
+"TxSubmissionLogic": { "V2": { "MaxTxIdsToRequest": 10, "MaxUnacknowledgedTxIds": 10 } }
+```
+
+`migrate` rewrites `TxSubmissionLogicVersion: "TxSubmissionLogicV1"` to
+`TxSubmissionLogic: "V1"`, and `"TxSubmissionLogicV2"` to `{ "V2": {} }`, the
+V2 logic with its default settings. The node's flat
+`TxSubmissionMaxUnacknowledgedTxIds` and `TxSubmissionMaxTxIdsToRequest` move
+into the V2 object as `MaxUnacknowledgedTxIds` and `MaxTxIdsToRequest`. Under
+V1, stated or by default, `migrate` drops them, since the node ignores them
+there. A configuration with the old keys still loads, since the parser
+migrates it in memory with a `MigratedToCurrentFormat` warning; run `migrate`
+to update the file.
+
+In the Haskell API, the `txSubmissionLogicVersion` field of
+`NetworkConfiguration` is replaced by `txSubmissionLogic`, of the new type
+`TxSubmissionLogic`, whose `TxSubmissionLogicV2` constructor holds
+`cardano-diffusion`'s `NodeTxSubmissionConfig`, re-exported with
+`defaultNodeTxSubmissionConfig`. The package now depends on
+`cardano-diffusion`. `txSubmissionLogicParameters` gives the
+`TxSubmissionLogicVersion` and `NodeTxSubmissionConfig` that
+`mkDefaultMiniProtocolParameters` takes, so a consumer builds the node's
+mini-protocol parameters with
+`uncurry mkDefaultMiniProtocolParameters (txSubmissionLogicParameters logic)`.
+`TxSubmissionLogicVersion` is no longer re-exported, since its constructors
+share their names with `TxSubmissionLogic`'s: import it from
+`ouroboros-network`.
+
 ## 3.0.0.1 -- 16-12-2026
 
 `migrate` nests a top-level `LeiosAnnouncementAgeLimits`, the name the node's
