@@ -44,15 +44,9 @@
         _module.args.pkgs = import inputs.nixpkgs {
           inherit system;
           config = inputs.haskellNix.config // {
-            # prettyprinter-configurable on CHaP declares no license, which
-            # haskell.nix maps to an unfree "NONE" license.
-            #
-            # Can be dropped once https://github.com/IntersectMBO/cardano-haskell-packages/pull/1561
-            # is in the index-state of CHaP
             allowUnfreePredicate =
               pkg:
               builtins.elem (inputs.nixpkgs.lib.getName pkg) [
-                "prettyprinter-configurable-lib-prettyprinter-configurable"
                 # Pulled in by haskell-language-server in the dev shell.
                 # 0.4.0.0 declares `license: OtherLicense` (the LICENSE is
                 # BSD-style plus a public-domain dedication; 0.4.0.1 declares
