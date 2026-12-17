@@ -320,10 +320,11 @@ migrateCase =
 
 -- | 'migrate' brings every document it accepts to the current format version,
 -- which is why there is one parse path rather than one per version. A legacy
--- document, a version-1 document and a version-2 document all come out at
+-- document and a version-1, version-2 or version-3 document all come out at
 -- 'currentFormatVersion', with the @$schema@ that goes with it. Reading a
--- version-1 or a version-2 document still works and reports
--- 'OutdatedFormatVersion'. A version past the newest is
+-- version-1, version-2 or version-3 document still works and reports
+-- 'OutdatedFormatVersion', and the version-3 @TxSubmissionLogicVersion@ is
+-- read as the version-4 @TxSubmissionLogic@. A version past the newest is
 -- rejected, naming it, and so is one below the oldest: 1 is the lowest version
 -- there has ever been, so 0 names no format, and without the check it would be
 -- read as a legacy document and quietly migrated.
@@ -337,17 +338,22 @@ formatVersionCompatibilityCase =
     v2Path <- getDataFileName "test/examples/version2.json"
     v2 <- decodeData "test/examples/version2.json" :: IO (Either String Value)
     (parsedV2, warningsV2) <- parseConfigurationFiles v2Path
+    v3Path <- getDataFileName "test/examples/version3.json"
+    v3 <- decodeData "test/examples/version3.json" :: IO (Either String Value)
+    (parsedV3, warningsV3) <- parseConfigurationFiles v3Path
     unsupportedPath <- getDataFileName "test/examples/version-unsupported.json"
     unsupported <- try (parseConfigurationFiles unsupportedPath)
     nonPositivePath <- getDataFileName "test/examples/version-nonpositive.json"
     nonPositive <- try (parseConfigurationFiles nonPositivePath)
-    expectOk $ case (older, v2, legacy) of
-      (Left err, _, _) -> Just ("could not read the version-1 fixture: " <> err)
-      (_, Left err, _) -> Just ("could not read the version-2 fixture: " <> err)
-      (_, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
-      (Right olderValue, Right v2Value, Right legacyValue)
+    expectOk $ case (older, v2, v3, legacy) of
+      (Left err, _, _, _) -> Just ("could not read the version-1 fixture: " <> err)
+      (_, Left err, _, _) -> Just ("could not read the version-2 fixture: " <> err)
+      (_, _, Left err, _) -> Just ("could not read the version-3 fixture: " <> err)
+      (_, _, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
+      (Right olderValue, Right v2Value, Right v3Value, Right legacyValue)
         | not (upgraded olderValue) -> Just "a version-1 document was not upgraded"
         | not (upgraded v2Value) -> Just "a version-2 document was not upgraded"
+        | not (upgraded v3Value) -> Just "a version-3 document was not upgraded"
         | not (upgraded legacyValue) -> Just "a legacy document was not upgraded"
         | OutdatedFormatVersion 1 currentFormatVersion `notElem` warnings ->
             Just ("reading a version-1 document did not report it: " <> show warnings)
@@ -355,6 +361,16 @@ formatVersionCompatibilityCase =
             Just ("reading a version-2 document did not report it: " <> show warningsV2)
         | Left err <- resolveConfiguration (C.defaultCliArgs v2Path) parsedV2 ->
             Just ("the version-2 document did not resolve: " <> show err)
+        | OutdatedFormatVersion 3 currentFormatVersion `notElem` warningsV3 ->
+            Just ("reading a version-3 document did not report it: " <> show warningsV3)
+        -- Version 3 wrote TxSubmissionLogicVersion, which version 4 reads as
+        -- TxSubmissionLogic.
+        | Left err <- resolveConfiguration (C.defaultCliArgs v3Path) parsedV3 ->
+            Just ("the version-3 document did not resolve: " <> show err)
+        | Right (resolvedV3, _) <- resolveConfiguration (C.defaultCliArgs v3Path) parsedV3
+        , let logic = runIdentity (C.txSubmissionLogic (C.networkConfiguration resolvedV3))
+        , logic /= C.TxSubmissionLogicV2 C.defaultNodeTxSubmissionConfig ->
+            Just ("the version-3 document's TxSubmissionLogicVersion was not migrated: " <> show logic)
         | otherwise -> case resolveConfiguration (C.defaultCliArgs olderPath) parsed of
             Left err -> Just ("the version-1 document did not resolve: " <> show err)
             Right _ -> case (unsupported, nonPositive) of

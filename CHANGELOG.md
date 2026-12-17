@@ -1,6 +1,16 @@
 # Revision history for cardano-config
 
-## Unreleased
+## 4.0.0.0 -- Unreleased
+
+The configuration format moves to version 4, so the package version is
+`4.0.0.0`. A `cardano-config-4.x.x.x` reads every format version up to and
+including 4, and writes 4. The schema is published under the new `v4` tag, which
+is cut with this release.
+
+Version 4 replaces `Network.TxSubmissionLogicVersion` with
+`Network.TxSubmissionLogic`, described below. You do not have to migrate on
+disk: the parser migrates a version 3 document in memory before it reads it,
+and reports `OutdatedFormatVersion`.
 
 ### The tx-submission logic carries the V2 settings
 
