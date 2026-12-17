@@ -159,6 +159,8 @@ renamedFields =
   , -- The tx-submission logic, now a tagged value that carries the V2 settings
     -- (the value is rewritten too, see 'txSubmissionLogicValue')
     ("TxSubmissionLogicVersion", "TxSubmissionLogic")
+  , -- Leios adaptive endorsements (lost the Leios prefix under the Leios section)
+    ("LeiosAdaptiveEndorsements", "AdaptiveEndorsements")
   ]
 
 -- | The node's flat tx-submission settings, as @(flat name, name inside the

@@ -136,6 +136,7 @@ weakenNetwork n =
     , File.protocolIdleTimeout = j (File.protocolIdleTimeout n)
     , File.timeWaitTimeout = j (File.timeWaitTimeout n)
     , File.egressPollInterval = j (File.egressPollInterval n)
+    , File.egressBudgetMbps = j (File.egressBudgetMbps n)
     , File.chainSyncIdleTimeout = j (File.chainSyncIdleTimeout n)
     , File.acceptedConnectionsLimit = weakenAcceptedConnectionsLimit (File.acceptedConnectionsLimit n)
     , File.deadlineTargetOfRootPeers = File.deadlineTargetOfRootPeers n

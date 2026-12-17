@@ -3,6 +3,7 @@ module Cardano.Configuration.Basic
   ( -- * Codecs
     diffTimeCodec
   , nonNegativeDiffTimeCodec
+  , boundedDoubleCodec
 
     -- * Strict optional fields
   , optionalFieldStrict
@@ -26,6 +27,7 @@ import Autodocodec
   )
 import Cardano.Ledger.BaseTypes (StrictMaybe, maybeToStrictMaybe, strictMaybe, strictMaybeToMaybe)
 import Data.Functor.Identity (Identity (..))
+import Data.Scientific (Scientific, fromFloatDigits, toRealFloat)
 import Data.Text (Text)
 import Data.Time.Clock (DiffTime)
 
@@ -64,3 +66,11 @@ nonNegativeDiffTimeCodec :: JSONCodec DiffTime
 nonNegativeDiffTimeCodec =
   dimapCodec realToFrac realToFrac $
     scientificWithBoundsCodec Bounds{boundsLower = Just 0, boundsUpper = Nothing}
+
+-- | A codec for a 'Double' between two inclusive bounds, either of which may be
+-- absent. The schema states the bounds as @minimum@ and @maximum@, and the
+-- parser rejects a value outside them.
+boundedDoubleCodec :: Maybe Scientific -> Maybe Scientific -> JSONCodec Double
+boundedDoubleCodec lower upper =
+  dimapCodec toRealFloat fromFloatDigits $
+    scientificWithBoundsCodec Bounds{boundsLower = lower, boundsUpper = upper}
