@@ -83,7 +83,7 @@ dijkstraGenesisDecodeCase =
     res <-
       readGenesisFile @DijkstraGenesis
         ( fromJust $
-            hashFromTextAsHex (T.pack "d939e640f5aece1b33b15345b7ae095aa2d8f93f703292e8ec1564c6b02d5f30")
+            hashFromTextAsHex (T.pack "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942")
         )
         path
     case res of
@@ -281,7 +281,7 @@ genesisHashes =
     ( "DijkstraGenesisFile"
     , "DijkstraGenesisHash"
     , "dijkstra-genesis.json"
-    , "d939e640f5aece1b33b15345b7ae095aa2d8f93f703292e8ec1564c6b02d5f30"
+    , "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942"
     )
   ]
 
