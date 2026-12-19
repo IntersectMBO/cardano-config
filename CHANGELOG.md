@@ -1,6 +1,11 @@
 # Revision history for cardano-config
 
-## 4.0.0.0 -- Unreleased
+## 4.0.0.1 -- 2026-12-19
+
+Build against the latest `cardano-ledger-dijkstra 0.6` so the `cardano-config`
+exe can load the full Dijkstra era genesis file.
+
+## 4.0.0.0 -- 2026-12-17
 
 The configuration format moves to version 4, so the package version is
 `4.0.0.0`. A `cardano-config-4.x.x.x` reads every format version up to and
