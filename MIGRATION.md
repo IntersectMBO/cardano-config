@@ -87,6 +87,7 @@ section wins, and `migrate` raises a `SectionKeyCollision` warning.
 | `MempoolCapacityBytesOverride` | `CapacityBytesOverride` |
 | `LeiosAnnouncementAgeLimits` | `AnnouncementAgeLimits` (under `Leios`) |
 | `TxSubmissionLogicVersion` | `TxSubmissionLogic`, with its value rewritten (see [The tx-submission logic](#the-tx-submission-logic)) |
+| `LeiosAdaptiveEndorsements` | `AdaptiveEndorsements` |
 
 The sections lose their `Config` suffix. They are renamed only directly under
 `Configuration`, where sections live:

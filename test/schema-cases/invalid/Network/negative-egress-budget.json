@@ -1,0 +1,9 @@
+{
+    "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v3/schemas/config.schema.json",
+    "Version": 3,
+    "Configuration": {
+        "Network": {
+            "EgressBudgetMbps": -1
+        }
+    }
+}

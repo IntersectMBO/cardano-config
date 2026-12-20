@@ -1,5 +1,33 @@
 # Revision history for cardano-config
 
+## Unreleased
+
+### Network
+
+The `Network` section now takes `EgressBudgetMbps`, the budget, in Mb/s, that
+scheduled egress divides among the node's peers. It defaults to 250, and 0 turns
+scheduled egress off. A negative budget is rejected. It is held in the new
+`egressBudgetMbps` field of `NetworkConfiguration`.
+
+cardano-node reads it as a top-level key, and `migrate` nests such a key under
+`Network`.
+
+`NetworkConfiguration` gains a field, so code that builds it with the positional
+constructor has to change.
+
+### Leios
+
+The `Leios` section now takes `AdaptiveEndorsements`: whether, and how,
+the node scales the endorser blocks it forges down when announcements miss
+their quorum, and back up while they make it. Left out, the node forges endorser
+blocks at the capacity the protocol allows. Stating the object turns the scaling
+on unless it says `Enabled: false`. Its `Decrease`, `Increase` and `MinScale`
+factors are optional, and one left out takes the consensus default. `Decrease`
+must be strictly between 0 and 1, and the other two from 0 to 1.
+
+cardano-node reads it as a top-level `LeiosAdaptiveEndorsements`, and `migrate`
+renames such a key to `AdaptiveEndorsements` and nests it under `Leios`.
+
 ## 4.0.0.1 -- 2026-12-19
 
 Build against the latest `cardano-ledger-dijkstra 0.6` so the `cardano-config`
