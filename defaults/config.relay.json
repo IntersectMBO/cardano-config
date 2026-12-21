@@ -1,5 +1,5 @@
 {
-    "Version": 4,
+    "Version": 5,
     "Configuration": {
         "Consensus": {
             "ConsensusMode": "PraosMode",

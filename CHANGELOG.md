@@ -1,5 +1,12 @@
 # Revision history for cardano-config
 
+## 5.0.0.0 -- unreleased
+
+The configuration format moves to version 5, so the package version is
+`5.0.0.0`. A `cardano-config-5.x.x.x` reads every format version up to and
+including 5, and writes 5. The schema is published under the new `v5` tag, which
+is cut with this release.
+
 ## 4.0.0.1 -- 2026-12-19
 
 Build against the latest `cardano-ledger-dijkstra 0.6` so the `cardano-config`
