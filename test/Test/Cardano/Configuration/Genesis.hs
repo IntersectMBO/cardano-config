@@ -1,11 +1,10 @@
 {-# LANGUAGE TypeApplications #-}
 
 -- | Tests for the genesis files a configuration names: reading, decoding and
--- hash-checking them, the errors when that fails, the gating of the
--- experimental (Dijkstra) genesis, and 'refreshGenesisHashes'.
+-- hash-checking them, the errors when that fails, that every genesis is
+-- mandatory, and 'refreshGenesisHashes'.
 module Test.Cardano.Configuration.Genesis (tests) where
 
-import Cardano.Configuration (resolveConfiguration)
 import qualified Cardano.Configuration as C
 import Cardano.Configuration.Edit
   ( configurationDocumentFromValue
@@ -19,7 +18,7 @@ import Cardano.Configuration.Genesis.Byron (readByronGenesisConfig)
 import Cardano.Crypto.Hash (Blake2b_256, Hash, hashFromTextAsHex, hashToTextAsHex)
 import Cardano.Crypto.ProtocolMagic (RequiresNetworkMagic (RequiresNoMagic))
 import Cardano.Ledger.Alonzo.Genesis (AlonzoGenesis)
-import Cardano.Ledger.BaseTypes (StrictMaybe (..), isSJust)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..))
 import Cardano.Ledger.Conway.Genesis (ConwayGenesis)
 import Cardano.Ledger.Dijkstra.Genesis (DijkstraGenesis)
 import Cardano.Ledger.Shelley.Genesis (ShelleyGenesis)
@@ -34,7 +33,7 @@ import qualified Data.Text as T
 import System.Directory (copyFile, removeFile)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
-import Test.Cardano.Configuration.Fixtures (cliArgs, decodeData, expectOk, getDataFileName)
+import Test.Cardano.Configuration.Fixtures (decodeData, expectOk, getDataFileName)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase)
 
@@ -45,10 +44,8 @@ tests =
     "genesis"
     [ dijkstraGenesisDecodeCase
     , dijkstraGenesisHashMismatchCase
-    , genesisHashRequiredCase
-    , genesisHashPresentCase
-    , experimentalGenesisGateCase
-    , experimentalGenesisRequiredCase
+    , genesisKeysRequiredCase
+    , dijkstraGenesisReadWithFlagOffCase
     , decodeCase
         "test/examples/mainnet-shelley-genesis.json (decodes via the ledger instances)"
         (decodeData "test/examples/mainnet-shelley-genesis.json" :: IO (Either String ShelleyGenesis))
@@ -103,111 +100,60 @@ dijkstraGenesisHashMismatchCase =
       Left err -> Just ("expected a hash mismatch, got: " <> show err)
       Right _ -> Just "expected a hash mismatch, but the read succeeded"
 
--- | A @DijkstraGenesisFile@ without a @DijkstraGenesisHash@ is rejected at parse
--- time: a genesis file must come with a pinned hash.
-genesisHashRequiredCase :: TestTree
-genesisHashRequiredCase =
-  testCase "test/examples/testing-dijkstra-nohash.json (genesis file requires a hash)" $ do
-    res <-
-      decodeData "test/examples/testing-dijkstra-nohash.json" ::
-        IO (Either String (TestingConfiguration StrictMaybe))
-    expectOk $ case res of
+-- | Each genesis file is mandatory, and so is its hash: a configuration that
+-- leaves out either key of a genesis is rejected at parse time, naming the
+-- missing key. Each era is tried in turn, with the other geneses given.
+genesisKeysRequiredCase :: TestTree
+genesisKeysRequiredCase =
+  testCase "a configuration without a genesis file or its hash is rejected" $
+    withEditFixtures $ \dir -> do
+      let file = dir </> "config.json"
+          withAllHashes = [(key, hash) | (_, key, _, hash) <- genesisHashes]
+      mapM_
+        ( \(fileKey, hashKey, _, _) -> do
+            encodeFile file (without fileKey (editConfiguration withAllHashes))
+            expectRejected file fileKey
+            encodeFile file (without hashKey (editConfiguration withAllHashes))
+            expectRejected file hashKey
+        )
+        genesisHashes
+ where
+  without key (Object o) = Object (KM.delete (K.fromString key) o)
+  without _ v = v
+  expectRejected file key = do
+    result <-
+      try @SomeException (parseConfigurationFiles file >>= \(c, _) -> evaluate (length (show c)))
+    expectOk $ case result of
       Left err
-        | "DijkstraGenesisHash" `isInfixOf` err -> Nothing
-        | otherwise -> Just ("rejected, but with an unexpected error: " <> err)
-      Right _ -> Just "expected rejection (missing DijkstraGenesisHash), but decoding succeeded"
+        | key `isInfixOf` show err -> Nothing
+        | otherwise -> Just (key <> " left out: rejected, but without naming it: " <> show err)
+      Right _ -> Just (key <> " left out: the configuration was accepted")
 
--- | A @DijkstraGenesisFile@ accompanied by a @DijkstraGenesisHash@ decodes.
-genesisHashPresentCase :: TestTree
-genesisHashPresentCase =
-  decodeCase
-    "test/examples/testing-dijkstra.json (genesis file + hash decodes)"
-    ( decodeData "test/examples/testing-dijkstra.json" ::
-        IO (Either String (TestingConfiguration StrictMaybe))
-    )
-
--- | The experimental (Dijkstra) genesis is gated on the
--- @ExperimentalHardForksEnabled@ testing flag, as it is in @cardano-node@: with
--- the flag off the named @DijkstraGenesisFile@ is ignored outright and
--- 'experimentalGenesisConfig' is 'SNothing' on both the parse result and the
--- resolved configuration; with the flag on it is read, hash-checked and decoded
--- into an 'SJust'.
---
--- The gated-off fixture pins a deliberately wrong @DijkstraGenesisHash@, so
--- parsing it at all proves the file is not merely dropped after being read: it
--- is never opened.
---
--- Neither case says anything about it. A @DijkstraGenesisFile@ named while the
--- flag is off is passed over in silence, deliberately: turning the flag on
--- hard-forks the node onto an experimental era, which is coordinated across a
--- network, so no warning should read as a nudge towards it. This pins that
--- parsing is silent in both cases.
-experimentalGenesisGateCase :: TestTree
-experimentalGenesisGateCase =
-  testCase "the Dijkstra genesis is gated on ExperimentalHardForksEnabled" $ do
-    (off, offWarnings) <- getDataFileName gatedOff >>= parseConfigurationFiles
-    (on, onWarnings) <- getDataFileName gatedOn >>= parseConfigurationFiles
-    -- Nothing may mention the ignored file, by name or otherwise.
-    let mentions ws = [w | w <- map renderConfigWarning ws, "ijkstra" `isInfixOf` w]
-    case cliArgs [] of
-      Nothing -> assertFailure "could not build default CLI arguments"
-      Just cli -> do
-        offResolved <- resolved cli off
-        onResolved <- resolved cli on
-        expectOk $
-          case (experimentalGenesisConfig off, experimentalGenesisConfig on) of
-            (SNothing, SJust _)
-              | SNothing <- C.experimentalGenesisConfig offResolved
-              , SJust _ <- C.experimentalGenesisConfig onResolved
-              , null (mentions offWarnings)
-              , null (mentions onWarnings) ->
-                  Nothing
-            _ ->
-              Just $
-                "unexpected gating: off="
-                  <> show (isSJust (experimentalGenesisConfig off))
-                  <> " offResolved="
-                  <> show (isSJust (C.experimentalGenesisConfig offResolved))
-                  <> " on="
-                  <> show (isSJust (experimentalGenesisConfig on))
-                  <> " onResolved="
-                  <> show (isSJust (C.experimentalGenesisConfig onResolved))
-                  <> " offMentions="
-                  <> show (mentions offWarnings)
-                  <> " onMentions="
-                  <> show (mentions onWarnings)
- where
-  gatedOff = "test/examples/dijkstra-gated-off.json"
-  gatedOn = "test/examples/dijkstra-gated-on.json"
-  resolved cli cfg =
-    either (assertFailure . show) (pure . fst) (resolveConfiguration cli cfg)
-
--- | The other half of the gating: @ExperimentalHardForksEnabled: true@ without a
--- @DijkstraGenesisFile@ is rejected outright, as it is by @cardano-node@ (which
--- makes the genesis file a mandatory key of the block it parses only when the
--- flag is on). Enabling an era with no genesis to run it from is not a
--- configuration anyone meant to write.
---
--- The rejection is a resolution error, not a parse error, because
--- 'finalizeTesting' is where both keys are in hand; parsing the file on its own
--- still succeeds. The message is asserted on, not merely the failure: someone who
--- turned the flag on has to be able to fix their file from it, so it names both
--- keys.
-experimentalGenesisRequiredCase :: TestTree
-experimentalGenesisRequiredCase =
-  testCase "ExperimentalHardForksEnabled without a DijkstraGenesisFile is rejected" $ do
-    (cfg, _) <- getDataFileName fixture >>= parseConfigurationFiles
-    expectOk $ case cliArgs [] of
-      Nothing -> Just "could not build default CLI arguments"
-      Just cli -> case resolveConfiguration cli cfg of
-        Right _ -> Just "expected the configuration to be rejected, but it resolved"
+-- | The Dijkstra genesis is read and hash-checked whether or not
+-- @ExperimentalHardForksEnabled@ is on: it is one of the era geneses, no longer
+-- the genesis of an experimental era that only the flag puts in play. With the
+-- flag off and a wrong @DijkstraGenesisHash@ the configuration is rejected,
+-- naming the Dijkstra genesis file.
+dijkstraGenesisReadWithFlagOffCase :: TestTree
+dijkstraGenesisReadWithFlagOffCase =
+  testCase "the Dijkstra genesis is read with ExperimentalHardForksEnabled off" $
+    withEditFixtures $ \dir -> do
+      let file = dir </> "config.json"
+          wrong = replicate 64 '0'
+          flagOff (Object o) = Object (KM.insert (K.fromString "ExperimentalHardForksEnabled") (Bool False) o)
+          flagOff v = v
+      encodeFile file . flagOff . editConfiguration $
+        [ (key, if key == "DijkstraGenesisHash" then wrong else hash)
+        | (_, key, _, hash) <- genesisHashes
+        ]
+      result <- try @ConfigurationParsingError (parseConfigurationFiles file)
+      expectOk $ case result of
         Left err
-          | all (`isInfixOf` show err) named -> Nothing
-          | otherwise -> Just ("rejected, but with an unexpected message: " <> show err)
- where
-  fixture = "test/examples/dijkstra-gated-on-nofile.json"
-  -- The message has to name the flag, the key to add and its hash key.
-  named = ["ExperimentalHardForksEnabled", "DijkstraGenesisFile", "DijkstraGenesisHash"]
+          | errFile err == SJust (dir </> "dijkstra-genesis.json")
+          , errPath err == [Key (K.fromString "DijkstraGenesisFile")] ->
+              Nothing
+          | otherwise -> Just ("unexpected error: " <> show err)
+        Right _ -> Just "the wrong Dijkstra genesis hash was accepted with the flag off"
 
 -- | The Byron genesis decodes (canonical JSON) and its hash checks out via the
 -- ledger's reader. The expected hash is the real mainnet Byron genesis hash.
@@ -464,7 +410,6 @@ editConfiguration extra =
         ]
           <> extra
     ]
-      <> [(K.fromString "ExperimentalHardForksEnabled", Bool True)]
 
 -- | The configuration parses, with every genesis file read and checked, and its
 -- genesis hashes are the mainnet ones.
@@ -473,7 +418,7 @@ expectEditHashes file = do
   (config, _) <- parseConfigurationFiles file
   let protocol = protocolConfiguration config
       hashText = T.unpack . hashToTextAsHex
-  assertBool "the Dijkstra genesis is read" (isSJust (experimentalGenesisConfig config))
+  _ <- evaluate (length (show (dijkstraGenesisConfig config)))
   mapM_
     ( \(era, actual, expected) ->
         assertBool (era <> " genesis hash: " <> actual) (actual == expected)
@@ -497,5 +442,10 @@ expectEditHashes file = do
       ( "Conway"
       , hashText (C.hash (conwayGenesis protocol))
       , "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
+      )
+    ,
+      ( "Dijkstra"
+      , hashText (C.hash (dijkstraGenesis protocol))
+      , "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942"
       )
     ]

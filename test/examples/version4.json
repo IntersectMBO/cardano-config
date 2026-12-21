@@ -1,6 +1,6 @@
 {
-  "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v5/schemas/config.schema.json",
-  "Version": 5,
+  "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v4/schemas/config.schema.json",
+  "Version": 4,
   "Configuration": {
     "Protocol": {
       "ByronGenesisFile": "mainnet-byron-genesis.json",
@@ -14,9 +14,9 @@
       "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
     },
     "Testing": {
-      "ExperimentalHardForksEnabled": false,
+      "ExperimentalHardForksEnabled": true,
       "DijkstraGenesisFile": "dijkstra-genesis.json",
-      "DijkstraGenesisHash": "0000000000000000000000000000000000000000000000000000000000000000"
+      "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942"
     }
   }
 }

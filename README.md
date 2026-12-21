@@ -34,7 +34,9 @@ envelope, which holds four keys and nothing else:
       "AlonzoGenesisFile": "mainnet-alonzo-genesis.json",
       "AlonzoGenesisHash": "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874",
       "ConwayGenesisFile": "mainnet-conway-genesis.json",
-      "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
+      "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62",
+      "DijkstraGenesisFile": "mainnet-dijkstra-genesis.json",
+      "DijkstraGenesisHash": "<the file's Blake2b-256 hash>"
     },
     "Storage": { "LedgerDB": { "Backend": "V2InMemory" } }
   }
@@ -57,18 +59,18 @@ write for. Editors and validators use it to find the schema.
 
 Some fields reference other JSON files:
 
-- the four genesis files, under `Protocol`
-- the experimental genesis file, under `Testing`
+- the five genesis files, under `Protocol`
 - the tracing configuration, if `HermodTracing` is a string and not an object
 
 ## Mandatory keys
 
-Eight keys have no default. Parsing fails when one is absent:
+Ten keys have no default. Parsing fails when one is absent:
 
 - `ByronGenesisFile` and `ByronGenesisHash`
 - `ShelleyGenesisFile` and `ShelleyGenesisHash`
 - `AlonzoGenesisFile` and `AlonzoGenesisHash`
 - `ConwayGenesisFile` and `ConwayGenesisHash`
+- `DijkstraGenesisFile` and `DijkstraGenesisHash`
 
 These values differ per network, so the defaults do not name them. Write them
 into `Protocol` yourself.

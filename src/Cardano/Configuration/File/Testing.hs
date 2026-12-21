@@ -6,7 +6,6 @@ module Cardano.Configuration.File.Testing
 
 import Autodocodec
 import Cardano.Configuration.Basic (ErrorMessage, optionalFieldStrict, requireField)
-import Cardano.Configuration.File.Protocol
 import Cardano.Ledger.BaseTypes (StrictMaybe (..))
 import Data.Aeson (FromJSON, ToJSON)
 import Data.Functor.Identity (Identity (..))
@@ -32,7 +31,6 @@ data TestingConfiguration f = TestingConfiguration
   , testConwayHardForkAtVersion :: StrictMaybe Word
   , testDijkstraHardForkAtEpoch :: StrictMaybe Word64
   , testDijkstraHardForkAtVersion :: StrictMaybe Word
-  , experimentalGenesis :: StrictMaybe (Hashed FilePath)
   }
   deriving Generic
 
@@ -55,10 +53,7 @@ instance HasCodec (TestingConfiguration StrictMaybe) where
       TestingConfiguration
         <$> optionalFieldStrict
           "ExperimentalHardForksEnabled"
-          ( "Enable the experimental eras. When true, a DijkstraGenesisFile and its"
-              <> " DijkstraGenesisHash must be given alongside it, or resolution rejects the"
-              <> " configuration."
-          )
+          "Enable the experimental eras. They run from the Dijkstra genesis that the Protocol section names."
           .= experimentalHardForksEnabled
         <*> optionalFieldStrict "TestShelleyHardForkAtEpoch" "Force the Shelley hard fork at this epoch"
           .= testShelleyHardForkAtEpoch
@@ -100,26 +95,13 @@ instance HasCodec (TestingConfiguration StrictMaybe) where
           "TestDijkstraHardForkAtVersion"
           "Force the Dijkstra hard fork at this protocol version"
           .= testDijkstraHardForkAtVersion
-        <*> optionalHashedGenesisObjectCodec "DijkstraGenesisFile" "DijkstraGenesisHash" .= experimentalGenesis
 
 -- | Resolve a partial testing configuration, taking @ExperimentalHardForksEnabled@
 -- from the (always-applied) defaults.
---
--- The two experimental-era keys are coupled: enabling the experimental eras
--- without a genesis to run them from is not a configuration anyone meant to
--- write, so @ExperimentalHardForksEnabled: true@ without a @DijkstraGenesisFile@
--- is rejected here.
 finalizeTesting ::
   TestingConfiguration StrictMaybe -> Either ErrorMessage (TestingConfiguration Identity)
 finalizeTesting c = do
   enabled <- requireField "ExperimentalHardForksEnabled" (experimentalHardForksEnabled c)
-  case (runIdentity enabled, experimentalGenesis c) of
-    (True, SNothing) ->
-      Left $
-        "ExperimentalHardForksEnabled is true, so Testing must also give a "
-          <> "DijkstraGenesisFile (with its DijkstraGenesisHash); "
-          <> "add them, or set ExperimentalHardForksEnabled to false"
-    _ -> Right ()
   pure $
     TestingConfiguration
       { experimentalHardForksEnabled = enabled
@@ -137,5 +119,4 @@ finalizeTesting c = do
       , testConwayHardForkAtVersion = testConwayHardForkAtVersion c
       , testDijkstraHardForkAtEpoch = testDijkstraHardForkAtEpoch c
       , testDijkstraHardForkAtVersion = testDijkstraHardForkAtVersion c
-      , experimentalGenesis = experimentalGenesis c
       }

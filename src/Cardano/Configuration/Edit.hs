@@ -81,8 +81,7 @@ writeConfigurationDocument file (ConfigurationDocument value) =
 
 -- | Set the hash of every genesis file the document names to the hash of that
 -- file, adding the hashes that are missing and replacing the ones that are out
--- of date. That is the four era genesis files under @Protocol@, and the
--- experimental (Dijkstra) genesis file under @Testing@. Each is hashed the way
+-- of date. That is the five era genesis files under @Protocol@. Each is hashed the way
 -- 'Cardano.Configuration.File.parseConfigurationFiles' checks it.
 --
 -- A genesis file that cannot be read (or, for Byron, decoded) is reported as a
@@ -117,7 +116,7 @@ genesisReferences =
   , ("Protocol", "ShelleyGenesisFile", "ShelleyGenesisHash", RawBytesHash)
   , ("Protocol", "AlonzoGenesisFile", "AlonzoGenesisHash", RawBytesHash)
   , ("Protocol", "ConwayGenesisFile", "ConwayGenesisHash", RawBytesHash)
-  , ("Testing", "DijkstraGenesisFile", "DijkstraGenesisHash", RawBytesHash)
+  , ("Protocol", "DijkstraGenesisFile", "DijkstraGenesisHash", RawBytesHash)
   ]
 
 refreshGenesisHash ::

@@ -68,7 +68,7 @@ import qualified Data.Aeson.KeyMap as KM
 import Data.Functor.Identity (runIdentity)
 import Data.IP (IP)
 import Data.List (isInfixOf, sort)
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import qualified Data.Text as T
 import Data.Word (Word64)
 import System.FS.API (fsPathToList)
@@ -320,11 +320,12 @@ migrateCase =
 
 -- | 'migrate' brings every document it accepts to the current format version,
 -- which is why there is one parse path rather than one per version. A legacy
--- document and a version-1, version-2 or version-3 document all come out at
+-- document and a version-1 to version-4 document all come out at
 -- 'currentFormatVersion', with the @$schema@ that goes with it. Reading a
--- version-1, version-2 or version-3 document still works and reports
--- 'OutdatedFormatVersion', and the version-3 @TxSubmissionLogicVersion@ is
--- read as the version-4 @TxSubmissionLogic@. A version past the newest is
+-- version-1 to version-4 document still works and reports
+-- 'OutdatedFormatVersion', the version-3 @TxSubmissionLogicVersion@ is
+-- read as the version-4 @TxSubmissionLogic@, and the Dijkstra genesis, which
+-- every version up to 4 wrote under @Testing@, moves to @Protocol@. A version past the newest is
 -- rejected, naming it, and so is one below the oldest: 1 is the lowest version
 -- there has ever been, so 0 names no format, and without the check it would be
 -- read as a legacy document and quietly migrated.
@@ -341,19 +342,31 @@ formatVersionCompatibilityCase =
     v3Path <- getDataFileName "test/examples/version3.json"
     v3 <- decodeData "test/examples/version3.json" :: IO (Either String Value)
     (parsedV3, warningsV3) <- parseConfigurationFiles v3Path
+    v4Path <- getDataFileName "test/examples/version4.json"
+    v4 <- decodeData "test/examples/version4.json" :: IO (Either String Value)
+    (parsedV4, warningsV4) <- parseConfigurationFiles v4Path
     unsupportedPath <- getDataFileName "test/examples/version-unsupported.json"
     unsupported <- try (parseConfigurationFiles unsupportedPath)
     nonPositivePath <- getDataFileName "test/examples/version-nonpositive.json"
     nonPositive <- try (parseConfigurationFiles nonPositivePath)
-    expectOk $ case (older, v2, v3, legacy) of
-      (Left err, _, _, _) -> Just ("could not read the version-1 fixture: " <> err)
-      (_, Left err, _, _) -> Just ("could not read the version-2 fixture: " <> err)
-      (_, _, Left err, _) -> Just ("could not read the version-3 fixture: " <> err)
-      (_, _, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
-      (Right olderValue, Right v2Value, Right v3Value, Right legacyValue)
+    expectOk $ case (older, v2, v3, v4, legacy) of
+      (Left err, _, _, _, _) -> Just ("could not read the version-1 fixture: " <> err)
+      (_, Left err, _, _, _) -> Just ("could not read the version-2 fixture: " <> err)
+      (_, _, Left err, _, _) -> Just ("could not read the version-3 fixture: " <> err)
+      (_, _, _, Left err, _) -> Just ("could not read the version-4 fixture: " <> err)
+      (_, _, _, _, Left err) -> Just ("could not read the legacy fixture: " <> err)
+      (Right olderValue, Right v2Value, Right v3Value, Right v4Value, Right legacyValue)
         | not (upgraded olderValue) -> Just "a version-1 document was not upgraded"
         | not (upgraded v2Value) -> Just "a version-2 document was not upgraded"
         | not (upgraded v3Value) -> Just "a version-3 document was not upgraded"
+        | not (upgraded v4Value) -> Just "a version-4 document was not upgraded"
+        | OutdatedFormatVersion 4 currentFormatVersion `notElem` warningsV4 ->
+            Just ("reading a version-4 document did not report it: " <> show warningsV4)
+        -- Version 4 wrote the Dijkstra genesis under Testing, which version 5
+        -- reads under Protocol, and leaves the rest of Testing where it was.
+        | Just problem <- dijkstraMovedProblem (fst (migrated v4Value)) -> Just problem
+        | Left err <- resolveConfiguration (C.defaultCliArgs v4Path) parsedV4 ->
+            Just ("the version-4 document did not resolve: " <> show err)
         | not (upgraded legacyValue) -> Just "a legacy document was not upgraded"
         | OutdatedFormatVersion 1 currentFormatVersion `notElem` warnings ->
             Just ("reading a version-1 document did not report it: " <> show warnings)
@@ -388,6 +401,16 @@ formatVersionCompatibilityCase =
       KM.lookup (K.fromString "Version") o == Just (Number (fromIntegral currentFormatVersion))
         && KM.lookup (K.fromString "$schema") o == Just (String (schemaId "config.schema.json"))
     _ -> False
+  dijkstraMovedProblem m
+    | any (\k -> isJust (at ["Configuration", "Testing", k] m)) dijkstraKeys =
+        Just "the version-4 Dijkstra genesis keys were left under Testing"
+    | any (\k -> isNothing (at ["Configuration", "Protocol", k] m)) dijkstraKeys =
+        Just "the version-4 Dijkstra genesis keys were not moved under Protocol"
+    | at ["Configuration", "Testing", "ExperimentalHardForksEnabled"] m /= Just (Bool True) =
+        Just "the rest of the version-4 Testing section was not kept"
+    | otherwise = Nothing
+  dijkstraKeys = ["DijkstraGenesisFile", "DijkstraGenesisHash"]
+  at keys v = foldM (\x k -> case x of Object o -> KM.lookup (K.fromString k) o; _ -> Nothing) v keys
 
 -- | A version-1 envelope written with the version-1 spellings reaches the current version
 -- with the renames applied: the snapshot options @SnapshotInterval@\/@SlotOffset@
@@ -1977,8 +2000,7 @@ schemaConstraintsCase =
   checks =
     [ ("LocalConnections", "the gRPC endpoint exclusions", hasDependencies grpcKeys)
     , ("Mempool", "the coupled mempool timeouts", hasDependencies mempoolTimeoutKeys)
-    , ("Testing", "the Dijkstra genesis file/hash pair", hasDependencies dijkstraKeys)
-    , ("Testing", "the experimental-eras requirement", hasIfThen)
+    , ("Protocol", "the mandatory Dijkstra genesis file and hash", hasRequired dijkstraKeys)
     , ("Storage", "the non-zero snapshot Interval", hasMinimum "Interval" 1)
     ]
   grpcKeys =
@@ -2009,11 +2031,10 @@ schemaConstraintsCase =
   hasDependencies ks v = all (\k -> KM.member (K.fromString k) (dependenciesOf v)) ks
   dependenciesOf (Object o) | Just (Object d) <- KM.lookup (K.fromString "dependencies") o = d
   dependenciesOf _ = KM.empty
-  hasIfThen (Object o)
-    | Just (Array branches) <- KM.lookup (K.fromString "allOf") o = any isIfThen branches
-  hasIfThen _ = False
-  isIfThen (Object b) = KM.member (K.fromString "if") b && KM.member (K.fromString "then") b
-  isIfThen _ = False
+  hasRequired ks (Object o)
+    | Just (Array required) <- KM.lookup (K.fromString "required") o =
+        all (\k -> String (T.pack k) `elem` required) ks
+  hasRequired _ _ = False
   -- The minimum stated for a property of this name, wherever it appears.
   hasMinimum name n v = minimaFor name v == [Number n]
   minimaFor name = go
@@ -2190,10 +2211,7 @@ lsmDatabasePathDefaultCase =
           SJust (V2LSM (SJust "lsm") (SJust "export-dir")) -> Nothing
           other -> Just ("unexpected backend: " <> show other)
 
--- | The Dijkstra genesis example decodes through the ledger's aeson instance
--- (the pinned hash is checked, so the read verifies the file too).
---
--- Genesis initial-data injection files are resolved against the directory
+-- | Genesis initial-data injection files are resolved against the directory
 -- holding the /Shelley genesis/, not the one holding the configuration file.
 -- The fixture keeps its geneses (and the files they inject) in a subdirectory,
 -- so the two differ and a consumer that guessed the configuration directory

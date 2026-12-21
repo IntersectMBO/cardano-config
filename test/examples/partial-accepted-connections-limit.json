@@ -30,6 +30,8 @@
       "AlonzoGenesisHash": "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874",
       "ConwayGenesisFile": "mainnet-conway-genesis.json",
       "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62",
+      "DijkstraGenesisFile": "dijkstra-genesis.json",
+      "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942",
       "CheckpointsFile": "mainnet-checkpoints.json",
       "CheckpointsFileHash": "3e6dee5bae7acc6d870187e72674b37c929be8c66e62a552cf6a876b1af31ade"
     },
@@ -45,8 +47,6 @@
     },
     "Testing": {
       "ExperimentalHardForksEnabled": true,
-      "DijkstraGenesisFile": "dijkstra-genesis.json",
-      "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942",
       "TestShelleyHardForkAtEpoch": 2
     },
     "Mempool": {

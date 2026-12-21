@@ -20,7 +20,6 @@ cd "$(dirname "$0")/.."
 CANONICAL_EXAMPLES=(
   all-sections
   injection
-  dijkstra-gated-off
   min-node-version
   partial-accepted-connections-limit
 )

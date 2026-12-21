@@ -11,7 +11,9 @@
       "AlonzoGenesisFile": "mainnet-alonzo-genesis.json",
       "AlonzoGenesisHash": "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874",
       "ConwayGenesisFile": "injection-genesis/conway-genesis.json",
-      "ConwayGenesisHash": "b34a74c7c093b7157136eac77d66bfb752a3671dc1b365d966b85f0700af437a"
+      "ConwayGenesisHash": "b34a74c7c093b7157136eac77d66bfb752a3671dc1b365d966b85f0700af437a",
+      "DijkstraGenesisFile": "dijkstra-genesis.json",
+      "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942"
     }
   }
 }

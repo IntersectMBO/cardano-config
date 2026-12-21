@@ -146,18 +146,6 @@ componentConstraints = \case
       , ("MempoolTimeoutHard", requires ["MempoolTimeoutSoft", "MempoolTimeoutCapacity"])
       , ("MempoolTimeoutCapacity", requires ["MempoolTimeoutSoft", "MempoolTimeoutHard"])
       ]
-  -- A genesis file is never taken on trust, so its hash comes with it. Enabling
-  -- the experimental eras requires the genesis to run them from.
-  -- Mirrors 'Cardano.Configuration.File.Protocol.optionalHashedGenesisObjectCodec'
-  -- and 'Cardano.Configuration.File.Testing.finalizeTesting'.
-  "Testing" ->
-    mergeConstraints
-      ( dependencies
-          [ ("DijkstraGenesisFile", requires ["DijkstraGenesisHash"])
-          , ("DijkstraGenesisHash", requires ["DijkstraGenesisFile"])
-          ]
-      )
-      (allOf [ifThen experimentalErasEnabled (requiredKeys dijkstraGenesisKeys)])
   _ -> KM.empty
  where
   tcpEndpointKeys =
@@ -167,21 +155,11 @@ componentConstraints = \case
     , "GrpcTlsPrivateKeyFile"
     , "GrpcTlsChainCertificateFiles"
     ]
-  dijkstraGenesisKeys = ["DijkstraGenesisFile", "DijkstraGenesisHash"]
-  experimentalErasEnabled =
-    object
-      [ "properties" .= object ["ExperimentalHardForksEnabled" .= object ["const" .= True]]
-      , "required" .= (["ExperimentalHardForksEnabled"] :: [Text])
-      ]
 
 -- | @{ "dependencies": { .. } }@: each key, when present, constrains the object.
 dependencies :: [(Text, Value)] -> KM.KeyMap Value
 dependencies ds =
   KM.singleton "dependencies" (Object (KM.fromList [(K.fromText k, v) | (k, v) <- ds]))
-
--- | @{ "allOf": [ .. ] }@.
-allOf :: [Value] -> KM.KeyMap Value
-allOf = KM.singleton "allOf" . toJSON
 
 -- | A @dependencies@ entry in its key-list form: these keys must be present too.
 requires :: [Text] -> Value
@@ -194,10 +172,6 @@ excludes ks = object ["not" .= object ["anyOf" .= map (\k -> requiredKeys [k]) k
 -- | @{ "required": [ .. ] }@.
 requiredKeys :: [Text] -> Value
 requiredKeys ks = object ["required" .= ks]
-
--- | @{ "if": .., "then": .. }@.
-ifThen :: Value -> Value -> Value
-ifThen c t = object ["if" .= c, "then" .= t]
 
 -- | Merge two constraint sets: @dependencies@ objects union key by key, @allOf@
 -- arrays concatenate. Used to attach a component's rules to its schema.

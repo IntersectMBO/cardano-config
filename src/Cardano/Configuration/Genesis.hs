@@ -12,22 +12,16 @@ module Cardano.Configuration.Genesis
     -- * Reading genesis files
   , readGenesisFile
   , genesisFileHash
-
-    -- * Resolving the configuration's genesis references
-  , resolveExperimentalGenesis
   ) where
 
-import Cardano.Configuration.File.Protocol (Hashed (..))
 import Cardano.Crypto.Hash (Blake2b_256, Hash, hashToStringAsHex, hashWith)
 import Cardano.Ledger.BaseTypes (Mismatch (Mismatch), Relation (RelEQ))
-import Cardano.Ledger.Dijkstra.Genesis (DijkstraGenesis)
 import Control.Exception (IOException, displayException, try)
 import Data.Aeson (FromJSON)
 import qualified Data.Aeson as Aeson
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as BS
 import GHC.IO.Exception (IOException (ioe_filename, ioe_handle))
-import System.FilePath ((</>))
 
 -- | A failure while reading, hash-checking or decoding a genesis file.
 data GenesisReadError
@@ -95,16 +89,3 @@ genesisFileHash fp = do
   pure $ case result of
     Left e -> Left (GenesisFileReadError fp e)
     Right bytes -> Right (hashWith id bytes)
-
--- | Resolve the experimental (Dijkstra) genesis referenced by the testing
--- configuration: read and decode it if present, resolving its path relative to
--- the directory the main configuration file lives in.
-resolveExperimentalGenesis ::
-  -- | The directory the main configuration file lives in.
-  FilePath ->
-  -- | The @DijkstraGenesisFile@ reference from the testing configuration.
-  Maybe (Hashed FilePath) ->
-  IO (Either GenesisReadError (Maybe DijkstraGenesis))
-resolveExperimentalGenesis _ Nothing = pure (Right Nothing)
-resolveExperimentalGenesis root (Just (Hashed file mHash)) =
-  fmap (fmap Just) (readGenesisFile mHash (root </> file))
