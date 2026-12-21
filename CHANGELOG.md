@@ -1,5 +1,49 @@
 # Revision history for cardano-config
 
+## 5.0.0.0 -- unreleased
+
+The configuration format moves to version 5, so the package version is
+`5.0.0.0`. A `cardano-config-5.x.x.x` reads every format version up to and
+including 5, and writes 5. The schema is published under the new `v5` tag, which
+is cut with this release.
+
+A new format version is needed because the change below changes what the
+schema validates, and the `v4` schema cannot change under its tag.
+
+### The Dijkstra genesis is mandatory, under `Protocol`
+
+`DijkstraGenesisFile` and `DijkstraGenesisHash` move from `Testing` to
+`Protocol`, beside the other era geneses, and become mandatory like them. The
+Dijkstra genesis is read and hash-checked whether or not
+`ExperimentalHardForksEnabled` is on. A configuration without it is rejected at
+parse time, naming the missing key.
+
+`migrate` moves the two keys from `Testing` to `Protocol`. If `Protocol`
+already states either of them, `Protocol` keeps what it states and the
+`Testing` ones are dropped, with a `RenamedKeyCollision` warning for each. A
+`Testing` section left empty is removed. `migrate` cannot invent a genesis, so
+a configuration that named none has to have one added by hand.
+
+You do not have to migrate on disk to read a version 4 document that names a
+Dijkstra genesis: the parser migrates it in memory before it reads it, and
+reports `OutdatedFormatVersion`.
+
+`ExperimentalHardForksEnabled: true` no longer needs anything beside it in
+`Testing`, so resolution no longer rejects it on its own, and the schema drops
+the `Testing` rules about the Dijkstra keys. The schema now lists the two keys
+among the required keys of `Protocol`.
+
+`refreshGenesisHashes` refreshes `Protocol.DijkstraGenesisHash`.
+
+In the Haskell API:
+
+- `ProtocolConfiguration` gains the `dijkstraGenesis :: Hashed FilePath` field.
+- `TestingConfiguration` loses its `experimentalGenesis` field.
+- The `experimentalGenesisConfig :: StrictMaybe DijkstraGenesis` field of
+  `NodeConfiguration` is replaced by `dijkstraGenesisConfig :: DijkstraGenesis`.
+- `nodeConfigurationToJSON` with `IncludeGeneses` always renders the Dijkstra
+  genesis, under `DijkstraGenesis` rather than `ExperimentalGenesis`.
+
 ## 4.0.0.1 -- 2026-12-19
 
 Build against the latest `cardano-ledger-dijkstra 0.6` so the `cardano-config`

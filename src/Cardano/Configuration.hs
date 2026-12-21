@@ -208,8 +208,8 @@ data NodeConfiguration = NodeConfiguration
   -- ^ The parsed Alonzo genesis.
   , conwayGenesisConfig :: ConwayGenesis
   -- ^ The parsed Conway genesis.
-  , experimentalGenesisConfig :: StrictMaybe DijkstraGenesis
-  -- ^ The parsed experimental (Dijkstra) genesis, when there is one in play.
+  , dijkstraGenesisConfig :: DijkstraGenesis
+  -- ^ The parsed Dijkstra genesis.
   , genesisInjectionRoot :: FilePath
   -- ^ The directory the ledger resolves genesis initial-data injection files
   --     against: the directory holding the Shelley genesis file. Pass it to
@@ -535,7 +535,7 @@ resolveConfigurationWith checks cli file = do
         , shelleyGenesisConfig = File.shelleyGenesisConfig file
         , alonzoGenesisConfig = File.alonzoGenesisConfig file
         , conwayGenesisConfig = File.conwayGenesisConfig file
-        , experimentalGenesisConfig = File.experimentalGenesisConfig file
+        , dijkstraGenesisConfig = File.dijkstraGenesisConfig file
         , genesisInjectionRoot = File.genesisInjectionRoot file
         , configFilePath = CLI.configFilePath cli
         , topologyFile = CLI.topologyFile cli

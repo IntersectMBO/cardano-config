@@ -146,7 +146,7 @@ Older files wrote many keys flat, at the top level. `migrate` moves each one
 under the section that owns it. For example `ConsensusMode` moves under
 `Consensus`, and `LedgerDB` moves under `Storage`.
 
-Four groups change shape as well as place.
+Five groups change shape as well as place.
 
 ### Snapshot options
 
@@ -220,6 +220,43 @@ If the V2 object already states a setting, it wins, and `migrate` raises a
 `RenamedKeyCollision` warning. With the V1 logic, or with no
 `TxSubmissionLogicVersion` (V1 is the default), the two keys are dropped: the
 node ignores them under V1, so dropping them changes nothing.
+
+### The Dijkstra genesis
+
+Format version 4 and earlier read `DijkstraGenesisFile` and
+`DijkstraGenesisHash` under `Testing`, as the genesis of an experimental era.
+They move under `Protocol`, beside the other era geneses:
+
+```json
+"Testing": {
+  "ExperimentalHardForksEnabled": true,
+  "DijkstraGenesisFile": "dijkstra-genesis.json",
+  "DijkstraGenesisHash": "<hash>"
+}
+```
+
+becomes
+
+```json
+"Protocol": {
+  "DijkstraGenesisFile": "dijkstra-genesis.json",
+  "DijkstraGenesisHash": "<hash>"
+},
+"Testing": {
+  "ExperimentalHardForksEnabled": true
+}
+```
+
+The file and its hash move together. If `Protocol` already states either of
+them, `Protocol` keeps what it states, the `Testing` keys are dropped, and
+`migrate` raises a `RenamedKeyCollision` warning for each. A `Testing` section
+left empty is removed.
+
+The Dijkstra genesis is now mandatory, like the other geneses. `migrate`
+cannot invent one, so a configuration that named none still fails to parse
+after migrating. Add `DijkstraGenesisFile` and `DijkstraGenesisHash` to
+`Protocol` by hand. From Haskell, `Cardano.Configuration.Edit.refreshGenesisHashes`
+fills in the hash.
 
 ### Tracing
 

@@ -94,7 +94,6 @@ import Cardano.Configuration.Genesis
   , genesisErrorFile
   , readGenesisFile
   , renderGenesisReadError
-  , resolveExperimentalGenesis
   )
 import Cardano.Configuration.Genesis.Byron (ByronGenesisConfig, readByronGenesisConfig)
 import Cardano.Configuration.Genesis.Injection
@@ -109,9 +108,7 @@ import qualified Cardano.Crypto.ProtocolMagic as Byron
 import Cardano.Ledger.Alonzo.Genesis (AlonzoGenesis)
 import Cardano.Ledger.BaseTypes
   ( StrictMaybe (..)
-  , fromSMaybe
   , maybeToStrictMaybe
-  , strictMaybeToMaybe
   )
 import Cardano.Ledger.Conway.Genesis (ConwayGenesis)
 import Cardano.Ledger.Dijkstra.Genesis (DijkstraGenesis)
@@ -190,8 +187,8 @@ data NodeConfigurationFromFile = NodeConfigurationFromFile
   -- ^ The parsed Alonzo genesis (read from the @AlonzoGenesisFile@).
   , conwayGenesisConfig :: ConwayGenesis
   -- ^ The parsed Conway genesis (read from the @ConwayGenesisFile@).
-  , experimentalGenesisConfig :: StrictMaybe DijkstraGenesis
-  -- ^ The experimental (Dijkstra) genesis, when there is one in play.
+  , dijkstraGenesisConfig :: DijkstraGenesis
+  -- ^ The parsed Dijkstra genesis (read from the @DijkstraGenesisFile@).
   , genesisInjectionRoot :: FilePath
   -- ^ The directory the ledger resolves genesis initial-data injection files
   -- against: the directory holding the Shelley genesis file (which is /not/ in
@@ -352,22 +349,8 @@ parseConfigurationBody root minNodeVer configValue = do
     readEraGenesisOrThrow root "AlonzoGenesisFile" (alonzoGenesis protocol)
   conwayGenesisData <-
     readEraGenesisOrThrow root "ConwayGenesisFile" (conwayGenesis protocol)
-  -- The experimental (Dijkstra) genesis is gated on the
-  -- @ExperimentalHardForksEnabled@ testing flag. The flag is off unless the
-  -- configuration turns it on, here and in the defaults alike, so reading it
-  -- before the defaults are merged gives the same answer.
-  --
-  -- A @DijkstraGenesisFile@ named while the flag is off is passed over in
-  -- silence: the file is not opened, and nothing is said about it. Turning the
-  -- flag on hard-forks the node onto an experimental era, which is a decision
-  -- coordinated across a network, never one taken because a tool suggested it.
-  -- A warning here would read as that suggestion.
-  let experimentalRef = strictMaybeToMaybe (experimentalGenesis testing)
-      experimentalEnabled = fromSMaybe False (experimentalHardForksEnabled testing)
-  experimentalGenesisData <-
-    if experimentalEnabled
-      then readExperimentalGenesisOrThrow root experimentalRef
-      else pure Nothing
+  dijkstraGenesisData <-
+    readEraGenesisOrThrow root "DijkstraGenesisFile" (dijkstraGenesis protocol)
   checkInjectionOrThrow injectionRoot shelleyGenesisData conwayGenesisData
   pure $
     NodeConfigurationFromFile
@@ -387,7 +370,7 @@ parseConfigurationBody root minNodeVer configValue = do
       , shelleyGenesisConfig = shelleyGenesisData
       , alonzoGenesisConfig = alonzoGenesisData
       , conwayGenesisConfig = conwayGenesisData
-      , experimentalGenesisConfig = maybeToStrictMaybe experimentalGenesisData
+      , dijkstraGenesisConfig = dijkstraGenesisData
       , genesisInjectionRoot = injectionRoot
       }
 
@@ -425,20 +408,6 @@ readByronGenesisOrThrow root rnm (Hashed file expected) = do
           [Key "ByronGenesisFile"]
           err
     Right cfg -> pure cfg
-
--- | Read and decode the experimental (Dijkstra) genesis referenced by the
--- testing configuration, turning a read\/hash\/decode failure into a
--- 'ConfigurationParsingError' under the @Testing@ section.
---
--- Whether to read it at all is the caller's decision: it is called only when
--- @ExperimentalHardForksEnabled@ is on (see 'experimentalGenesisConfig').
-readExperimentalGenesisOrThrow ::
-  FilePath -> Maybe (Hashed FilePath) -> IO (Maybe DijkstraGenesis)
-readExperimentalGenesisOrThrow root mRef = do
-  result <- resolveExperimentalGenesis root mRef
-  case result of
-    Left err -> throwIO (genesisReadErrorAt "Testing" "DijkstraGenesisFile" err)
-    Right genesis -> pure genesis
 
 -- | Check the genesis initial-data injection the geneses ask for, throwing a
 -- 'ConfigurationParsingError' attributed to the genesis key at fault: a field

@@ -1,0 +1,17 @@
+{
+    "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v5/schemas/config.schema.json",
+    "Version": 5,
+    "Configuration": {
+        "Protocol": {
+            "ByronGenesisFile": "byron-genesis.json",
+            "ByronGenesisHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "ShelleyGenesisFile": "shelley-genesis.json",
+            "ShelleyGenesisHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "AlonzoGenesisFile": "alonzo-genesis.json",
+            "AlonzoGenesisHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "ConwayGenesisFile": "conway-genesis.json",
+            "ConwayGenesisHash": "0000000000000000000000000000000000000000000000000000000000000000",
+            "DijkstraGenesisFile": "dijkstra-genesis.json"
+        }
+    }
+}

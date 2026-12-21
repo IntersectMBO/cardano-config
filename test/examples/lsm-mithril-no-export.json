@@ -6,6 +6,8 @@
   "ConsensusMode": "PraosMode",
   "ConwayGenesisFile": "mainnet-conway-genesis.json",
   "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62",
+  "DijkstraGenesisFile": "dijkstra-genesis.json",
+  "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942",
   "ShelleyGenesisFile": "mainnet-shelley-genesis.json",
   "ShelleyGenesisHash": "1a3be38bcbb7911969283716ad7aa550250226b76a61fc51cc9a9a35d9276d81",
   "LedgerDB": { "Backend": "V2LSM" }

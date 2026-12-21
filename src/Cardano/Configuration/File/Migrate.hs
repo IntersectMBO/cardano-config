@@ -50,6 +50,8 @@
 --     flat @TxSubmissionMaxUnacknowledgedTxIds@\/@TxSubmissionMaxTxIdsToRequest@
 --     move into the V2 object, or are dropped under V1, which ignores them
 --     (see 'foldTxSubmissionSettings');
+--   * @DijkstraGenesisFile@\/@DijkstraGenesisHash@ move from @Testing@ to
+--     @Protocol@, beside the other era geneses (see 'moveDijkstraGenesis');
 --   * the flat tracing keys that @trace-dispatcher@'s own parser reads (its
 --     legacy format: @TraceOptions@, @TraceOptionForwarder@, …) are gathered
 --     verbatim into an inline @HermodTracing@ object, a top-level @ApplicationName@
@@ -207,6 +209,40 @@ foldTxSubmissionSettings configuration = case KM.lookup "Network" configuration 
     added = KM.fromList [(K.fromText new, v) | (_, new, v) <- settings]
     rest = foldr (KM.delete . K.fromText . fst) network txSubmissionSettingKeys
     withNetwork n = KM.insert "Network" (Object n) configuration
+  _ -> (configuration, [])
+
+-- | The Dijkstra genesis keys. Format version 4 and earlier read them under
+-- @Testing@, as the genesis of an experimental era; the current format reads
+-- them under @Protocol@, beside the other era geneses, and requires them.
+dijkstraGenesisKeys :: [K.Key]
+dijkstraGenesisKeys = ["DijkstraGenesisFile", "DijkstraGenesisHash"]
+
+-- | Move the Dijkstra genesis keys from @Testing@ to @Protocol@. The file and
+-- its hash go together: if @Protocol@ already states either of them, it keeps
+-- what it states and the @Testing@ ones are dropped, each with a
+-- 'RenamedKeyCollision' warning. A @Testing@ section left empty is removed.
+moveDijkstraGenesis :: KM.KeyMap Value -> (KM.KeyMap Value, [ConfigWarning])
+moveDijkstraGenesis configuration = case KM.lookup "Testing" configuration of
+  Just (Object testing)
+    | not (KM.null moved) ->
+        ( KM.insert "Protocol" (Object protocol')
+            . (if KM.null rest then KM.delete "Testing" else KM.insert "Testing" (Object rest))
+            $ configuration
+        , [ RenamedKeyCollision ("Testing." <> K.toText k) ("Protocol." <> K.toText k)
+          | protocolStatesIt
+          , k <- KM.keys moved
+          ]
+        )
+   where
+    moved = KM.filterWithKey (\k _ -> k `elem` dijkstraGenesisKeys) testing
+    rest = KM.filterWithKey (\k _ -> k `notElem` dijkstraGenesisKeys) testing
+    protocol = case KM.lookup "Protocol" configuration of
+      Just (Object p) -> p
+      _ -> KM.empty
+    protocolStatesIt = any (`KM.member` protocol) dijkstraGenesisKeys
+    protocol'
+      | protocolStatesIt = protocol
+      | otherwise = KM.union protocol moved
   _ -> (configuration, [])
 
 -- | The value of a legacy @TxSubmissionLogicVersion@ in the current
@@ -460,7 +496,7 @@ reshape (Object top)
               KM.insert "Version" version $
                 withMinNodeVersion $
                   KM.singleton "Configuration" (Object configuration')
-        , collisionWarnings <> shadowedWarnings <> txSubmissionWarnings
+        , collisionWarnings <> shadowedWarnings <> txSubmissionWarnings <> dijkstraWarnings
         )
  where
   declared = KM.lookup "Version" top
@@ -544,7 +580,10 @@ reshape (Object top)
   configuration = KM.foldrWithKey place KM.empty renamedBody
   -- Once grouped, the node's flat tx-submission settings sit under Network,
   -- beside the logic they belong to.
-  (configuration', txSubmissionWarnings) = foldTxSubmissionSettings configuration
+  (configuration'', txSubmissionWarnings) = foldTxSubmissionSettings configuration
+  -- The Dijkstra genesis moves from Testing to Protocol, beside the other
+  -- geneses.
+  (configuration', dijkstraWarnings) = moveDijkstraGenesis configuration''
   place k v
     | K.toText k `elem` tracingObsoleteKeys = id
     | Just nesting <- nestingOf k =

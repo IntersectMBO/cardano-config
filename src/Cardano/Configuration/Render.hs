@@ -78,13 +78,8 @@ nodeConfigurationToJSON geneses nc =
       , "ShelleyGenesis" .= toJSON (shelleyGenesisConfig nc)
       , "AlonzoGenesis" .= toJSON (alonzoGenesisConfig nc)
       , "ConwayGenesis" .= toJSON (conwayGenesisConfig nc)
+      , "DijkstraGenesis" .= toJSON (dijkstraGenesisConfig nc)
       ]
-        -- The experimental (Dijkstra) genesis is optional: only when referenced.
-        <> mapMaybe
-          strictMaybeToMaybe
-          [ ("ExperimentalGenesis" .=) . toJSON
-              <$> experimentalGenesisConfig nc
-          ]
 
 -- | Lift a resolved (@Identity@) field back into the @StrictMaybe@-parameterised
 -- form the component's 'ToJSON' instance expects.
@@ -123,6 +118,7 @@ weakenProtocol p =
     , File.shelleyGenesis = File.shelleyGenesis p
     , File.alonzoGenesis = File.alonzoGenesis p
     , File.conwayGenesis = File.conwayGenesis p
+    , File.dijkstraGenesis = File.dijkstraGenesis p
     , File.startAsNonProducingNode = j (File.startAsNonProducingNode p)
     , File.checkpointsFile = File.checkpointsFile p
     }
@@ -187,7 +183,6 @@ weakenTesting t =
     , File.testConwayHardForkAtVersion = File.testConwayHardForkAtVersion t
     , File.testDijkstraHardForkAtEpoch = File.testDijkstraHardForkAtEpoch t
     , File.testDijkstraHardForkAtVersion = File.testDijkstraHardForkAtVersion t
-    , File.experimentalGenesis = File.experimentalGenesis t
     }
 
 weakenMempool :: File.MempoolConfiguration Identity -> File.MempoolConfiguration StrictMaybe

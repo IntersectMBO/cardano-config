@@ -14,6 +14,10 @@
       "ConwayGenesisFile": "mainnet-conway-genesis.json",
       "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
     },
+    "TestingConfig": {
+      "DijkstraGenesisFile": "dijkstra-genesis.json",
+      "DijkstraGenesisHash": "2c99d8535c804af4200560438506128beaf011eb35277ec96f1febdbc1e1f942"
+    },
     "LocalConnectionsConfig": {
       "EnableGrpc": true,
       "GrpcSocketPath": "rpc.sock",

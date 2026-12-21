@@ -21,8 +21,8 @@ envelope, which holds four keys and nothing else:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v4/schemas/config.schema.json",
-  "Version": 4,
+  "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v5/schemas/config.schema.json",
+  "Version": 5,
   "MinNodeVersion": "11.2",
   "Configuration": {
     "Protocol": {
@@ -34,7 +34,9 @@ envelope, which holds four keys and nothing else:
       "AlonzoGenesisFile": "mainnet-alonzo-genesis.json",
       "AlonzoGenesisHash": "7e94a15f55d1e82d10f09203fa1d40f8eede58fd8066542cf6566008068ed874",
       "ConwayGenesisFile": "mainnet-conway-genesis.json",
-      "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62"
+      "ConwayGenesisHash": "15a199f895e461ec0ffc6dd4e4028af28a492ab4e806d39cb674c88f7643ef62",
+      "DijkstraGenesisFile": "mainnet-dijkstra-genesis.json",
+      "DijkstraGenesisHash": "<the file's Blake2b-256 hash>"
     },
     "Storage": { "LedgerDB": { "Backend": "V2InMemory" } }
   }
@@ -57,18 +59,18 @@ write for. Editors and validators use it to find the schema.
 
 Some fields reference other JSON files:
 
-- the four genesis files, under `Protocol`
-- the experimental genesis file, under `Testing`
+- the five genesis files, under `Protocol`
 - the tracing configuration, if `HermodTracing` is a string and not an object
 
 ## Mandatory keys
 
-Eight keys have no default. Parsing fails when one is absent:
+Ten keys have no default. Parsing fails when one is absent:
 
 - `ByronGenesisFile` and `ByronGenesisHash`
 - `ShelleyGenesisFile` and `ShelleyGenesisHash`
 - `AlonzoGenesisFile` and `AlonzoGenesisHash`
 - `ConwayGenesisFile` and `ConwayGenesisHash`
+- `DijkstraGenesisFile` and `DijkstraGenesisHash`
 
 These values differ per network, so the defaults do not name them. Write them
 into `Protocol` yourself.
@@ -133,11 +135,11 @@ including `X`, and writes `X`. It reads an older document by migrating it to
 `X` first, in memory. The other three components of the package version carry
 changes to the Haskell code alone.
 
-Each format version has its own git tag, `v1`, `v2`, `v3`, `v4` and so on. The
-tag makes the published schema address immutable:
+Each format version has its own git tag, `v1`, `v2`, `v3`, `v4`, `v5` and so
+on. The tag makes the published schema address immutable:
 
 ```
-https://raw.githubusercontent.com/IntersectMBO/cardano-config/v4/schemas/config.schema.json
+https://raw.githubusercontent.com/IntersectMBO/cardano-config/v5/schemas/config.schema.json
 ```
 
 Immutable covers the constraints. What a document must satisfy to be valid
