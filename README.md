@@ -127,6 +127,21 @@ afterwards to make sure that the result parses.
 [`MIGRATION.md`](MIGRATION.md) lists every change `migrate` makes, key by key,
 so that you can audit the result.
 
+## Endorser-block capacity
+
+`Leios.EndorserBlockCapacityScale` (legacy flat key:
+`LeiosEndorserBlockCapacityScale`) is a number between 0 and 1. It defaults to 1
+and multiplies every limit on the endorser blocks this node forges: reference
+bytes, transaction bytes, transaction count, execution units and reference-script
+bytes. Each limit is rounded down. For example, `0.5` halves these limits.
+The node stops adding transactions when a scaled limit is reached. If no
+transaction fits, the node neither forges nor announces an endorser block.
+Ranking blocks and certification keep their protocol limits.
+
+Edit the configuration file and send the node SIGHUP to reload this value.
+If the edited file cannot be read or parsed, the node reports the error and
+keeps the previous parsed value. Removing the option restores 1.
+
 ## Format versions and schemas
 
 `Version` is the format version. It is the first component of the package
