@@ -1,6 +1,6 @@
 # Revision history for cardano-config
 
-## 5.0.0.0 -- unreleased
+## 5.0.0.0 -- 2026-12-23
 
 The configuration format moves to version 5, so the package version is
 `5.0.0.0`. A `cardano-config-5.x.x.x` reads every format version up to and
