@@ -125,6 +125,13 @@
                             ],
                             "title": "AnnouncementAgeLimits",
                             "type": "object"
+                        },
+                        "EndorserBlockCapacityScale": {
+                            "description": "Local multiplier for every limit on newly forged endorser blocks, including transaction count. Between 0 and 1, default 1. The node stops adding transactions when a scaled limit is reached. If no transaction fits, the node neither forges nor announces an endorser block. Reloaded on SIGHUP. Ranking-block capacity and certification are unchanged",
+                            "maximum": 1,
+                            "minimum": 0,
+                            "title": "EndorserBlockCapacityScale",
+                            "type": "number"
                         }
                     },
                     "title": "Leios",

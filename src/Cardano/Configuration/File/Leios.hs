@@ -8,9 +8,12 @@ import Autodocodec
 import Cardano.Configuration.Basic
   ( nonNegativeDiffTimeCodec
   , optionalFieldStrict
+  , optionalFieldWithStrict
   )
-import Cardano.Ledger.BaseTypes (StrictMaybe (..))
-import Data.Aeson (FromJSON, ToJSON)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..), UnitInterval, unboundRational)
+import Data.Aeson (FromJSON, ToJSON, Value (Number), parseJSON)
+import Data.Aeson.Types (parseEither)
+import Data.Scientific (fromFloatDigits, fromRationalRepetendLimited)
 import Data.Time.Clock (DiffTime)
 import GHC.Generics (Generic)
 
@@ -22,6 +25,11 @@ data LeiosConfiguration = LeiosConfiguration
   { leiosAnnouncementAgeLimits :: StrictMaybe LeiosAnnouncementAgeLimits
   -- ^ How old an announcement the node relays, and accepts from its upstream
   -- peers.
+  , leiosEbCapacityScale :: StrictMaybe UnitInterval
+  -- ^ Local multiplier for every endorser-block limit, including transaction
+  -- count. Unset means one. The node reloads it on SIGHUP.
+  -- Stop adding transactions when a scaled limit is reached. If no transaction
+  -- fits, the node neither forges nor announces an endorser block.
   }
   deriving (Generic, Show)
   deriving (FromJSON, ToJSON) via (Autodocodec LeiosConfiguration)
@@ -37,6 +45,32 @@ instance HasCodec LeiosConfiguration where
               <> " immutable tip is only minutes old, such as a test network, needs smaller ones"
           )
           .= leiosAnnouncementAgeLimits
+        <*> optionalFieldWithStrict
+          "EndorserBlockCapacityScale"
+          ebCapacityScaleCodec
+          ( "Local multiplier for every limit on newly forged endorser blocks, including transaction count."
+              <> " Between 0 and 1, default 1."
+              <> " The node stops adding transactions when a scaled limit is reached."
+              <> " If no transaction fits, the node neither forges nor announces an endorser block."
+              <> " Reloaded on SIGHUP."
+              <> " Ranking-block capacity and certification are unchanged"
+          )
+          .= leiosEbCapacityScale
+
+-- | Bound the number in both the parser and the generated schema. Ledger's
+-- 'UnitInterval' also rejects fractions its bounded representation cannot hold.
+ebCapacityScaleCodec :: JSONCodec UnitInterval
+ebCapacityScaleCodec =
+  bimapCodec
+    (parseEither parseJSON . Number)
+    toScientific
+    (scientificWithBoundsCodec Bounds{boundsLower = Just 0, boundsUpper = Just 1})
+ where
+  -- The parser accepts 19 decimal places. One more division step is needed
+  -- to emit the last digit before the conversion's limit check.
+  toScientific factor = case fromRationalRepetendLimited 20 (unboundRational factor) of
+    Right (number, Nothing) -> number
+    _ -> fromFloatDigits (fromRational (unboundRational factor) :: Double)
 
 -- | How old an announcement the node relays, and accepts. Both limits are
 -- stated together, since consensus takes them as one value, and the receive
