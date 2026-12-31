@@ -158,6 +158,7 @@ renamedFields =
   , -- Leios announcement age limits (the node's flat legacy spelling, which the
     -- grouping in 'reshape' then nests under Leios)
     ("LeiosAnnouncementAgeLimits", "AnnouncementAgeLimits")
+  , ("LeiosEndorserBlockCapacityScale", "EndorserBlockCapacityScale")
   , -- The tx-submission logic, now a tagged value that carries the V2 settings
     -- (the value is rewritten too, see 'txSubmissionLogicValue')
     ("TxSubmissionLogicVersion", "TxSubmissionLogic")

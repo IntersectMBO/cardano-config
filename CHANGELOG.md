@@ -1,5 +1,15 @@
 # Revision history for cardano-config
 
+## Unreleased
+
+Add optional `Leios.EndorserBlockCapacityScale` (legacy:
+`LeiosEndorserBlockCapacityScale`), bounded to `[0,1]`, for manually reducing
+all limits of newly forged endorser blocks. It defaults to one and is reloadable
+on SIGHUP. Each limit is rounded down. The node stops adding transactions when a
+scaled limit is reached. If no transaction fits, the node neither forges nor
+announces an endorser block. The Haskell `LeiosConfiguration` gains
+`leiosEbCapacityScale`.
+
 ## 5.0.0.0 -- 2026-12-23
 
 The configuration format moves to version 5, so the package version is

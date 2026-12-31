@@ -1,0 +1,9 @@
+{
+    "$schema": "https://raw.githubusercontent.com/IntersectMBO/cardano-config/v5/schemas/config.schema.json",
+    "Version": 5,
+    "Configuration": {
+        "Leios": {
+            "EndorserBlockCapacityScale": "0.5"
+        }
+    }
+}

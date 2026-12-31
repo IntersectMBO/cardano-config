@@ -52,7 +52,7 @@ import Cardano.Configuration.Schema
   , packageFormatVersion
   , schemaId
   )
-import Cardano.Ledger.BaseTypes (StrictMaybe (..), isSJust, strictMaybeToMaybe)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..), isSJust, strictMaybeToMaybe, unboundRational)
 import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (foldM)
 import Data.Aeson
@@ -77,7 +77,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import Test.Cardano.Configuration.Fixtures (cliArgs, decodeData, expectOk, getDataFileName)
 import qualified Test.Cardano.Configuration.Genesis as Genesis
 import Test.Tasty (TestTree, defaultMain, testGroup)
-import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase)
+import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, assertFailure, testCase)
 
 main :: IO ()
 main = defaultMain $ testGroup "cardano-config" (cases <> [schemaTests])
@@ -136,6 +136,7 @@ cases =
   , txSubmissionLogicCase
   , txSubmissionLogicMigrateCase
   , leiosAnnouncementAgeLimitsCase
+  , leiosEbCapacityScaleCase
   , mempoolAllUnsetCase
   , mempoolAllSetCase
   , mempoolMixedCase
@@ -1693,6 +1694,45 @@ leiosAnnouncementAgeLimitsCase =
  where
   limits fields = inSection "Leios" [("AnnouncementAgeLimits", obj fields)]
   outcome = either show (const "resolved")
+
+-- | The scale is optional, bounded, preserved by rendering, and migrates from
+-- the legacy node spelling.
+leiosEbCapacityScaleCase :: TestTree
+leiosEbCapacityScaleCase =
+  testCase "EndorserBlockCapacityScale is optional, bounded to [0,1], and migrates" $ do
+    absent <- resolvePatched (obj [])
+    assertEqual "unset uses the node default" (Right SNothing) (factor absent)
+    mapM_ checkValid [0, 0.1, 0.1234567890123456789, 0.5, 1]
+    mapM_ checkInvalid [Number (-0.1), Number 1.1, String (T.pack "0.5"), Bool True]
+    let legacy = fst (migrated (obj [("LeiosEndorserBlockCapacityScale", Number 0.5)]))
+    assertEqual
+      "legacy spelling migrates"
+      (Just (Number 0.5))
+      (atPath ["Configuration", "Leios", "EndorserBlockCapacityScale"] legacy)
+    assertEqual
+      "flat spelling is removed"
+      Nothing
+      (atPath ["Configuration", "LeiosEndorserBlockCapacityScale"] legacy)
+ where
+  factor =
+    either (Left . show) (Right . fmap unboundRational . C.leiosEbCapacityScale . C.leiosConfiguration)
+  checkValid n = do
+    configured <- resolvePatched (inSection "Leios" [("EndorserBlockCapacityScale", Number n)])
+    assertEqual "configured factor" (Right (SJust (toRational n))) (factor configured)
+    case configured of
+      Right resolved -> case fromJSON (toJSON (C.leiosConfiguration resolved)) of
+        Success leios ->
+          assertEqual
+            "rendered factor"
+            (SJust (toRational n))
+            (fmap unboundRational (C.leiosEbCapacityScale leios))
+        Error err -> assertFailure err
+      Left err -> assertFailure (show err)
+  checkInvalid value = do
+    configured <- resolvePatched (inSection "Leios" [("EndorserBlockCapacityScale", value)])
+    assertBool ("accepted invalid factor: " <> show value) $ case configured of
+      Left (C.SectionDecodeError "Leios" _) -> True
+      _ -> False
 
 -- | All three mempool timeouts unset resolves to the coupled default (1, 1.5, 5).
 mempoolAllUnsetCase :: TestTree
